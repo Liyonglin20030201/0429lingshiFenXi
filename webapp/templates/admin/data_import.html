@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-cloud-upload"></i> 数据导入
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="mb-4">
+                        <label class="form-label">选择数据源类型</label>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="source_type" id="csvRadio" value="csv" checked>
+                                    <label class="form-check-label" for="csvRadio">
+                                        <i class="bi bi-filetype-csv"></i> CSV文件
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="source_type" id="excelRadio" value="excel">
+                                    <label class="form-check-label" for="excelRadio">
+                                        <i class="bi bi-filetype-xlsx"></i> Excel文件
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="source_type" id="databaseRadio" value="database">
+                                    <label class="form-check-label" for="databaseRadio">
+                                        <i class="bi bi-database"></i> 数据库连接
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4" id="fileUploadSection">
+                        <label class="form-label">上传数据文件</label>
+                        <div class="border border-dashed rounded p-5 text-center" id="dropZone" 
+                             style="border-color: #667eea; cursor: pointer;">
+                            <i class="bi bi-cloud-arrow-up" style="font-size: 48px; color: #667eea;"></i>
+                            <p class="mt-3 mb-2">拖放文件到此处，或</p>
+                            <p class="mb-3">
+                                <button type="button" class="btn btn-outline-primary" id="browseBtn">
+                                    <i class="bi bi-folder-open"></i> 选择文件
+                                </button>
+                            </p>
+                            <p class="text-muted small mb-0">支持 .csv, .xlsx, .xls 格式</p>
+                            <input type="file" id="fileInput" name="file" accept=".csv,.xlsx,.xls" style="display: none;">
+                        </div>
+                        <div id="filePreview" class="mt-3" style="display: none;">
+                            <div class="alert alert-info d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="bi bi-file-earmark-text"></i>
+                                    <span id="selectedFileName"></span>
+                                </div>
+                                <button type="button" class="btn-close" id="removeFileBtn"></button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4" id="databaseSection" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="form-label">数据库类型</label>
+                                <select class="form-select" name="db_type">
+                                    <option value="mysql">MySQL</option>
+                                    <option value="postgresql">PostgreSQL</option>
+                                    <option value="oracle">Oracle</option>
+                                    <option value="sqlserver">SQL Server</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">主机地址</label>
+                                <input type="text" class="form-control" name="db_host" placeholder="localhost">
+                            </div>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <label class="form-label">端口</label>
+                                <input type="number" class="form-control" name="db_port" placeholder="3306">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">数据库名</label>
+                                <input type="text" class="form-control" name="db_name" placeholder="database_name">
+                            </div>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <label class="form-label">用户名</label>
+                                <input type="text" class="form-control" name="db_user" placeholder="username">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">密码</label>
+                                <input type="password" class="form-control" name="db_password" placeholder="password">
+                            </div>
+                        </div>
+                        <div class="mt-3">
+                            <label class="form-label">SQL查询语句</label>
+                            <textarea class="form-control" name="sql_query" rows="4" 
+                                      placeholder="SELECT * FROM sales_data WHERE ..."></textarea>
+                        </div>
+                        <button type="button" class="btn btn-outline-primary mt-3" onclick="testConnection()">
+                            <i class="bi bi-plug"></i> 测试连接
+                        </button>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="form-label">导入选项</label>
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="has_header" id="hasHeader" checked>
+                                    <label class="form-check-label" for="hasHeader">
+                                        第一行包含列名
+                                    </label>
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="validate_data" id="validateData" checked>
+                                    <label class="form-check-label" for="validateData">
+                                        导入前验证数据格式
+                                    </label>
+                                </div>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="clean_data" id="cleanData">
+                                    <label class="form-check-label" for="cleanData">
+                                        自动清洗数据（处理缺失值、异常值）
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="overwrite" id="overwrite">
+                                    <label class="form-check-label" for="overwrite">
+                                        覆盖现有数据（不选则追加）
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <i class="bi bi-cloud-upload"></i> 开始导入
+                        </button>
+                        <button type="reset" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-info-circle"></i> 导入说明
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <h6 class="alert-heading"><i class="bi bi-lightbulb"></i> 支持的格式</h6>
+                    <ul class="mb-0 small">
+                        <li>CSV 文件 (.csv)</li>
+                        <li>Excel 文件 (.xlsx, .xls)</li>
+                    </ul>
+                </div>
+                
+                <h6 class="mb-2"><i class="bi bi-list-check"></i> 数据格式要求</h6>
+                <ul class="small text-muted">
+                    <li>必须包含以下字段：
+                        <ul>
+                            <li>order_id - 订单ID</li>
+                            <li>order_date - 订单日期</li>
+                            <li>region - 区域</li>
+                            <li>category - 品类</li>
+                            <li>quantity - 数量</li>
+                            <li>unit_price - 单价</li>
+                            <li>total_amount - 总金额</li>
+                        </ul>
+                    </li>
+                    <li>日期格式：YYYY-MM-DD</li>
+                    <li>数字格式：使用小数点</li>
+                </ul>
+                
+                <hr>
+                
+                <h6 class="mb-2"><i class="bi bi-arrow-right-circle"></i> 导入流程</h6>
+                <ol class="small text-muted">
+                    <li>选择数据源类型</li>
+                    <li>上传文件或配置数据库连接</li>
+                    <li>设置导入选项</li>
+                    <li>点击"开始导入"</li>
+                    <li>系统自动处理并生成任务记录</li>
+                </ol>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-clock-history"></i> 最近导入记录
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between">
+                            <span>sales_data_2024.csv</span>
+                            <span class="badge bg-success">成功</span>
+                        </div>
+                        <small class="text-muted">2024-04-28 14:30:00</small>
+                    </div>
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between">
+                            <span>user_data_2024.xlsx</span>
+                            <span class="badge bg-success">成功</span>
+                        </div>
+                        <small class="text-muted">2024-04-27 09:15:00</small>
+                    </div>
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between">
+                            <span>product_data_2024.csv</span>
+                            <span class="badge bg-danger">失败</span>
+                        </div>
+                        <small class="text-muted">2024-04-26 16:45:00</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function() {
+        $('input[name="source_type"]').on('change', function() {
+            if ($(this).val() === 'database') {
+                $('#fileUploadSection').hide();
+                $('#databaseSection').show();
+            } else {
+                $('#fileUploadSection').show();
+                $('#databaseSection').hide();
+            }
+        });
+        
+        $('#browseBtn, #dropZone').on('click', function() {
+            $('#fileInput').click();
+        });
+        
+        $('#fileInput').on('change', function() {
+            const file = this.files[0];
+            if (file) {
+                $('#selectedFileName').text(file.name + ' (' + formatFileSize(file.size) + ')');
+                $('#filePreview').show();
+            }
+        });
+        
+        $('#removeFileBtn').on('click', function() {
+            $('#fileInput').val('');
+            $('#filePreview').hide();
+        });
+        
+        const dropZone = $('#dropZone');
+        
+        dropZone.on('dragover', function(e) {
+            e.preventDefault();
+            dropZone.addClass('bg-light');
+            dropZone.css('border-color', '#38ef7d');
+        });
+        
+        dropZone.on('dragleave', function(e) {
+            e.preventDefault();
+            dropZone.removeClass('bg-light');
+            dropZone.css('border-color', '#667eea');
+        });
+        
+        dropZone.on('drop', function(e) {
+            e.preventDefault();
+            dropZone.removeClass('bg-light');
+            dropZone.css('border-color', '#667eea');
+            
+            const files = e.originalEvent.dataTransfer.files;
+            if (files.length > 0) {
+                const file = files[0];
+                const fileInput = $('#fileInput')[0];
+                const dataTransfer = new DataTransfer();
+                dataTransfer.items.add(file);
+                fileInput.files = dataTransfer.files;
+                
+                $('#selectedFileName').text(file.name + ' (' + formatFileSize(file.size) + ')');
+                $('#filePreview').show();
+            }
+        });
+        
+        $('form').on('submit', function(e) {
+            const sourceType = $('input[name="source_type"]:checked').val();
+            if (sourceType !== 'database' && !$('#fileInput')[0].files.length) {
+                e.preventDefault();
+                alert('请选择要上传的文件');
+                return false;
+            }
+            
+            $('#submitBtn').prop('disabled', true);
+            $('#submitBtn').html('<span class="spinner-border spinner-border-sm"></span> 导入中...');
+        });
+    });
+    
+    function formatFileSize(bytes) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+    
+    function testConnection() {
+        alert('测试数据库连接...');
+    }
+</script>
+{% endblock %}

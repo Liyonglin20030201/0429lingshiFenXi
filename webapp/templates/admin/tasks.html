@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card blue">
+            <div class="stat-icon">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <h3 class="stat-value" id="completedTasks">0</h3>
+            <p class="stat-label">已完成任务</p>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card green">
+            <div class="stat-icon">
+                <i class="bi bi-play-circle"></i>
+            </div>
+            <h3 class="stat-value" id="runningTasks">0</h3>
+            <p class="stat-label">运行中任务</p>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card orange">
+            <div class="stat-icon">
+                <i class="bi bi-clock"></i>
+            </div>
+            <h3 class="stat-value" id="pendingTasks">0</h3>
+            <p class="stat-label">待处理任务</p>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card purple">
+            <div class="stat-icon">
+                <i class="bi bi-exclamation-triangle"></i>
+            </div>
+            <h3 class="stat-value" id="failedTasks">0</h3>
+            <p class="stat-label">失败任务</p>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-list-task"></i> 任务执行记录
+                </h5>
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm" id="taskStatusFilter" style="width: 150px;">
+                        <option value="">全部状态</option>
+                        <option value="completed">已完成</option>
+                        <option value="running">运行中</option>
+                        <option value="pending">待处理</option>
+                        <option value="failed">失败</option>
+                    </select>
+                    <button class="btn btn-sm btn-outline-primary" onclick="refreshTasks()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="taskTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>任务名称</th>
+                                <th>任务类型</th>
+                                <th>状态</th>
+                                <th>开始时间</th>
+                                <th>结束时间</th>
+                                <th>执行消息</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="taskTableBody">
+                            {% if task_logs %}
+                            {% for log in task_logs %}
+                            <tr>
+                                <td>{{ log.id }}</td>
+                                <td><strong>{{ log.task_name }}</strong></td>
+                                <td>{{ log.task_type or '-' }}</td>
+                                <td>
+                                    {% if log.status == 'completed' %}
+                                    <span class="badge bg-success">已完成</span>
+                                    {% elif log.status == 'running' %}
+                                    <span class="badge bg-primary">运行中</span>
+                                    {% elif log.status == 'pending' %}
+                                    <span class="badge bg-warning">待处理</span>
+                                    {% elif log.status == 'failed' %}
+                                    <span class="badge bg-danger">失败</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary">{{ log.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ log.start_time.strftime('%Y-%m-%d %H:%M:%S') if log.start_time else '-' }}</td>
+                                <td>{{ log.end_time.strftime('%Y-%m-%d %H:%M:%S') if log.end_time else '-' }}</td>
+                                <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                    {{ log.message or log.error_message or '-' }}
+                                </td>
+                                <td>
+                                    {% if log.status == 'failed' %}
+                                    <button class="btn btn-sm btn-outline-primary" onclick="viewError({{ log.id }})">
+                                        <i class="bi bi-eye"></i> 查看错误
+                                    </button>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% else %}
+                            <tr>
+                                <td colspan="8" class="text-center text-muted py-4">
+                                    <i class="bi bi-inbox" style="font-size: 48px;"></i>
+                                    <p class="mt-2">暂无任务记录</p>
+                                </td>
+                            </tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                {% if task_logs %}
+                <nav class="mt-3">
+                    <ul class="pagination justify-content-center">
+                        <li class="page-item disabled">
+                            <span class="page-link">上一页</span>
+                        </li>
+                        <li class="page-item active">
+                            <span class="page-link">1</span>
+                        </li>
+                        <li class="page-item disabled">
+                            <span class="page-link">下一页</span>
+                        </li>
+                    </ul>
+                </nav>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-calendar"></i> 定时任务配置
+                </h5>
+                <button class="btn btn-sm btn-primary" onclick="addScheduledTask()">
+                    <i class="bi bi-plus-circle"></i> 添加定时任务
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>任务名称</th>
+                                <th>Cron表达式</th>
+                                <th>执行频率</th>
+                                <th>状态</th>
+                                <th>下次执行时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>数据采集任务</strong></td>
+                                <td><code>0 0 * * *</code></td>
+                                <td>每天 00:00</td>
+                                <td><span class="badge bg-success">已启用</span></td>
+                                <td>明天 00:00:00</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-pencil"></i> 编辑
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-warning">
+                                        <i class="bi bi-pause"></i> 暂停
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>数据清洗任务</strong></td>
+                                <td><code>0 1 * * *</code></td>
+                                <td>每天 01:00</td>
+                                <td><span class="badge bg-success">已启用</span></td>
+                                <td>明天 01:00:00</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-pencil"></i> 编辑
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-warning">
+                                        <i class="bi bi-pause"></i> 暂停
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>MapReduce分析任务</strong></td>
+                                <td><code>0 2 * * 1</code></td>
+                                <td>每周一 02:00</td>
+                                <td><span class="badge bg-success">已启用</span></td>
+                                <td>下周一 02:00:00</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-pencil"></i> 编辑
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-warning">
+                                        <i class="bi bi-pause"></i> 暂停
+                                    </button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><strong>销售预测任务</strong></td>
+                                <td><code>0 3 * * 0</code></td>
+                                <td>每周日 03:00</td>
+                                <td><span class="badge bg-secondary">已禁用</span></td>
+                                <td>-</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary">
+                                        <i class="bi bi-pencil"></i> 编辑
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-success">
+                                        <i class="bi bi-play"></i> 启用
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function refreshTasks() {
+        alert('任务列表已刷新');
+    }
+    
+    function viewError(taskId) {
+        alert('查看任务 ' + taskId + ' 的错误详情');
+    }
+    
+    function addScheduledTask() {
+        alert('添加新的定时任务');
+    }
+</script>
+{% endblock %}

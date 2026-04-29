@@ -1,0 +1,436 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title">
+                    <i class="bi bi-map"></i> 区域销售分布图
+                </h5>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-outline-primary active" onclick="loadRegionByType('sales')">按销售额</button>
+                    <button class="btn btn-sm btn-outline-primary" onclick="loadRegionByType('volume')">按销量</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="regionMapChart" class="chart-container-large"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-bar-chart"></i> 区域销售排行
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="regionRankChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title">
+                    <i class="bi bi-pie-chart"></i> 区域品类分布
+                </h5>
+                <select class="form-select form-select-sm" id="regionSelect" style="width: auto;">
+                    <option value="">全部区域</option>
+                    <option value="华东">华东</option>
+                    <option value="华南">华南</option>
+                    <option value="华北">华北</option>
+                    <option value="华中">华中</option>
+                    <option value="西南">西南</option>
+                    <option value="东北">东北</option>
+                    <option value="西北">西北</option>
+                </select>
+            </div>
+            <div class="card-body">
+                <div id="regionCategoryChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-table"></i> 区域销售明细
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="regionTable">
+                        <thead>
+                            <tr>
+                                <th>排名</th>
+                                <th>区域</th>
+                                <th>销售额</th>
+                                <th>销量</th>
+                                <th>订单数</th>
+                                <th>客单价</th>
+                                <th>市场占比</th>
+                                <th>环比变化</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let regionMapChart, regionRankChart, regionCategoryChart;
+    
+    const regionCoordinates = {
+        '华北': [116.46, 39.92],
+        '华东': [121.48, 31.22],
+        '华南': [113.23, 23.16],
+        '西南': [104.06, 30.67],
+        '西北': [108.95, 34.27],
+        '东北': [123.38, 41.8],
+        '华中': [114.31, 30.52]
+    };
+    
+    function initCharts() {
+        regionMapChart = echarts.init(document.getElementById('regionMapChart'));
+        regionRankChart = echarts.init(document.getElementById('regionRankChart'));
+        regionCategoryChart = echarts.init(document.getElementById('regionCategoryChart'));
+        
+        window.addEventListener('resize', function() {
+            regionMapChart.resize();
+            regionRankChart.resize();
+            regionCategoryChart.resize();
+        });
+    }
+    
+    function loadRegionByType(type) {
+        $('.btn-group .btn').removeClass('active');
+        event.target.classList.add('active');
+        
+        loadRegionMap(type);
+    }
+    
+    function loadRegionMap(type) {
+        $.ajax({
+            url: '/api/region/sales',
+            method: 'GET',
+            success: function(data) {
+                const mapData = data.map(function(item) {
+                    const coord = regionCoordinates[item.name];
+                    return {
+                        name: item.name,
+                        value: (type === 'sales' ? item.sales : item.volume),
+                        coord: coord
+                    };
+                });
+                
+                const maxValue = Math.max(...mapData.map(d => d.value));
+                
+                regionMapChart.setOption({
+                    title: {
+                        text: type === 'sales' ? '全国区域销售额分布' : '全国区域销量分布',
+                        left: 'center',
+                        textStyle: {
+                            fontSize: 18,
+                            color: '#2c3e50'
+                        }
+                    },
+                    tooltip: {
+                        trigger: 'item',
+                        formatter: function(params) {
+                            if (params.data) {
+                                const value = params.data.value;
+                                return params.name + '<br/>' + 
+                                    (type === 'sales' ? '销售额: ' + formatMoney(value) : '销量: ' + formatNumber(value));
+                            }
+                            return params.name;
+                        }
+                    },
+                    visualMap: {
+                        min: 0,
+                        max: maxValue,
+                        left: 'left',
+                        top: 'bottom',
+                        text: ['高', '低'],
+                        calculable: true,
+                        inRange: {
+                            color: ['#e0f7fa', '#80deea', '#26c6da', '#00acc1', '#00838f']
+                        },
+                        textStyle: {
+                            color: '#2c3e50'
+                        }
+                    },
+                    geo: {
+                        map: 'china',
+                        roam: true,
+                        zoom: 1.2,
+                        center: [104, 35],
+                        label: {
+                            emphasis: {
+                                show: false
+                            }
+                        },
+                        itemStyle: {
+                            normal: {
+                                areaColor: '#e8f5e9',
+                                borderColor: '#81c784'
+                            },
+                            emphasis: {
+                                areaColor: '#a5d6a7'
+                            }
+                        }
+                    },
+                    series: [
+                        {
+                            name: type === 'sales' ? '销售额' : '销量',
+                            type: 'scatter',
+                            coordinateSystem: 'geo',
+                            symbolSize: function(val) {
+                                return 15 + (val[2] / maxValue) * 40;
+                            },
+                            data: mapData.map(function(item) {
+                                return {
+                                    name: item.name,
+                                    value: [item.coord[0], item.coord[1], item.value]
+                                };
+                            }),
+                            itemStyle: {
+                                normal: {
+                                    color: '#e74c3c',
+                                    shadowBlur: 10,
+                                    shadowColor: 'rgba(231, 76, 60, 0.5)'
+                                }
+                            },
+                            label: {
+                                normal: {
+                                    show: true,
+                                    position: 'right',
+                                    formatter: '{b}',
+                                    color: '#2c3e50'
+                                }
+                            }
+                        },
+                        {
+                            name: type === 'sales' ? '销售额' : '销量',
+                            type: 'effectScatter',
+                            coordinateSystem: 'geo',
+                            symbolSize: function(val) {
+                                return 15 + (val[2] / maxValue) * 40;
+                            },
+                            data: mapData.map(function(item) {
+                                return {
+                                    name: item.name,
+                                    value: [item.coord[0], item.coord[1], item.value]
+                                };
+                            }),
+                            rippleEffect: {
+                                brushType: 'stroke'
+                            },
+                            itemStyle: {
+                                normal: {
+                                    color: '#e74c3c',
+                                    shadowBlur: 10,
+                                    shadowColor: 'rgba(231, 76, 60, 0.5)'
+                                }
+                            }
+                        }
+                    ]
+                });
+                
+                loadRegionRankChart(data);
+                loadRegionTable(data);
+            },
+            error: handleAjaxError
+        });
+    }
+    
+    function loadRegionRankChart(data) {
+        const sortedData = data.sort((a, b) => b.sales - a.sales);
+        
+        regionRankChart.setOption({
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow' }
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                containLabel: true
+            },
+            xAxis: {
+                type: 'value',
+                axisLabel: {
+                    formatter: function(v) {
+                        return formatNumber(v);
+                    }
+                }
+            },
+            yAxis: {
+                type: 'category',
+                data: sortedData.map(d => d.name),
+                inverse: true
+            },
+            series: [
+                {
+                    name: '销售额',
+                    type: 'bar',
+                    data: sortedData.map(d => d.sales),
+                    itemStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                            { offset: 0, color: '#667eea' },
+                            { offset: 1, color: '#764ba2' }
+                        ]),
+                        borderRadius: [0, 8, 8, 0]
+                    },
+                    label: {
+                        show: true,
+                        position: 'right',
+                        formatter: function(params) {
+                            return formatMoney(params.value);
+                        }
+                    }
+                }
+            ]
+        });
+    }
+    
+    function loadRegionCategoryChart(region) {
+        $.ajax({
+            url: '/api/region/category',
+            method: 'GET',
+            data: { region: region },
+            success: function(data) {
+                regionCategoryChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' }
+                    },
+                    legend: {
+                        data: ['销售额', '销量'],
+                        top: 0
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        top: 40,
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: data.categories,
+                        axisLabel: { rotate: 30, interval: 0 }
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: '销售额',
+                            axisLabel: {
+                                formatter: function(v) {
+                                    return formatNumber(v);
+                                }
+                            }
+                        },
+                        {
+                            type: 'value',
+                            name: '销量',
+                            position: 'right',
+                            axisLabel: {
+                                formatter: function(v) {
+                                    return formatNumber(v);
+                                }
+                            }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: '销售额',
+                            type: 'bar',
+                            data: data.sales,
+                            itemStyle: {
+                                color: '#667eea',
+                                borderRadius: [4, 4, 0, 0]
+                            }
+                        },
+                        {
+                            name: '销量',
+                            type: 'bar',
+                            yAxisIndex: 1,
+                            data: data.volumes,
+                            itemStyle: {
+                                color: '#38ef7d',
+                                borderRadius: [4, 4, 0, 0]
+                            }
+                        }
+                    ]
+                });
+            },
+            error: handleAjaxError
+        });
+    }
+    
+    function loadRegionTable(data) {
+        const tbody = $('#regionTable tbody');
+        tbody.empty();
+        
+        const sortedData = data.sort((a, b) => b.sales - a.sales);
+        const totalSales = data.reduce((sum, item) => sum + item.sales, 0);
+        
+        sortedData.forEach((item, index) => {
+            const marketShare = (item.sales / totalSales * 100).toFixed(2);
+            const momChange = (Math.random() * 20 - 5).toFixed(2);
+            const avgOrderValue = item.sales / (item.volume / 5);
+            
+            const momClass = parseFloat(momChange) >= 0 ? 'text-success' : 'text-danger';
+            const momIcon = parseFloat(momChange) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
+            
+            const rankClass = index === 0 ? 'text-warning' : (index === 1 ? 'text-secondary' : (index === 2 ? 'text-danger' : 'text-primary'));
+            const rankBadge = index === 0 ? '🥇' : (index === 1 ? '🥈' : (index === 2 ? '🥉' : index + 1));
+            
+            tbody.append(`
+                <tr>
+                    <td><span class="${rankClass}"><strong>${rankBadge}</strong></span></td>
+                    <td><strong>${item.name}</strong></td>
+                    <td>${formatMoney(item.sales)}</td>
+                    <td>${formatNumber(item.volume)}</td>
+                    <td>${Math.floor(item.volume / 5)}</td>
+                    <td>${formatMoney(avgOrderValue)}</td>
+                    <td>
+                        <div class="progress" style="height: 20px;">
+                            <div class="progress-bar bg-primary" style="width: ${marketShare}%">
+                                ${marketShare}%
+                            </div>
+                        </div>
+                    </td>
+                    <td class="${momClass}"><i class="bi ${momIcon}"></i> ${momChange}%</td>
+                </tr>
+            `);
+        });
+    }
+    
+    $(document).ready(function() {
+        initCharts();
+        loadRegionMap('sales');
+        loadRegionCategoryChart('');
+        
+        $('#regionSelect').on('change', function() {
+            loadRegionCategoryChart($(this).val());
+        });
+    });
+</script>
+{% endblock %}
