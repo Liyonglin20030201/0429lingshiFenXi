@@ -93,11 +93,6 @@
 <script>
     let productChart, productPieChart, priceDistributionChart;
     
-    const categories = [
-        '膨化食品', '坚果炒货', '糖果巧克力', '饼干糕点',
-        '肉干肉脯', '蜜饯果干', '方便食品', '饮料饮品'
-    ];
-    
     function initCharts() {
         productChart = echarts.init(document.getElementById('productChart'));
         productPieChart = echarts.init(document.getElementById('productPieChart'));
@@ -117,14 +112,24 @@
             success: function(data) {
                 loadProductChart(data, 'sales');
                 loadProductPieChart(data);
-                loadPriceDistributionChart();
+                loadPriceDistributionChart(data);
                 loadProductTable(data);
             },
-            error: handleAjaxError
+            error: function(xhr, status, error) {
+                console.error('加载产品数据失败:', error);
+                showEmptyChart(productChart, '暂无产品数据');
+                showEmptyChart(productPieChart, '暂无产品占比数据');
+                showEmptyChart(priceDistributionChart, '暂无价格分布数据');
+            }
         });
     }
     
     function loadProductChart(data, type) {
+        if (!data || !data.categories || data.categories.length === 0) {
+            showEmptyChart(productChart, '暂无产品数据');
+            return;
+        }
+        
         productChart.setOption({
             tooltip: {
                 trigger: 'axis',
@@ -205,6 +210,11 @@
     }
     
     function loadProductPieChart(data) {
+        if (!data || !data.categories || data.categories.length === 0) {
+            showEmptyChart(productPieChart, '暂无产品占比数据');
+            return;
+        }
+        
         const pieData = data.categories.map((cat, idx) => ({
             name: cat,
             value: data.sales[idx]
@@ -251,9 +261,29 @@
         });
     }
     
-    function loadPriceDistributionChart() {
+    function loadPriceDistributionChart(data) {
+        if (!data || !data.categories || data.categories.length === 0) {
+            showEmptyChart(priceDistributionChart, '暂无价格分布数据');
+            return;
+        }
+        
         const priceRanges = ['0-10元', '10-20元', '20-50元', '50-100元', '100元以上'];
-        const counts = [1200, 3500, 4200, 2800, 800];
+        const avgPrices = [];
+        
+        for (let i = 0; i < data.categories.length; i++) {
+            if (data.sales[i] > 0 && data.volumes[i] > 0) {
+                avgPrices.push(data.sales[i] / data.volumes[i]);
+            }
+        }
+        
+        const counts = [0, 0, 0, 0, 0];
+        avgPrices.forEach(price => {
+            if (price <= 10) counts[0]++;
+            else if (price <= 20) counts[1]++;
+            else if (price <= 50) counts[2]++;
+            else if (price <= 100) counts[3]++;
+            else counts[4]++;
+        });
         
         priceDistributionChart.setOption({
             tooltip: {
@@ -299,6 +329,11 @@
         const tbody = $('#productTable tbody');
         tbody.empty();
         
+        if (!data || !data.categories || data.categories.length === 0) {
+            tbody.append('<tr><td colspan="8" class="text-center text-muted">暂无数据</td></tr>');
+            return;
+        }
+        
         const totalSales = data.sales.reduce((sum, s) => sum + s, 0);
         
         const productData = data.categories.map((cat, idx) => ({
@@ -308,10 +343,10 @@
         })).sort((a, b) => b.sales - a.sales);
         
         productData.forEach((item, index) => {
-            const avgPrice = item.sales / item.volume;
+            const avgPrice = item.volume > 0 ? item.sales / item.volume : 0;
             const orders = Math.floor(item.volume / 5);
-            const share = (item.sales / totalSales * 100).toFixed(2);
-            const momChange = (Math.random() * 20 - 5).toFixed(2);
+            const share = totalSales > 0 ? (item.sales / totalSales * 100).toFixed(2) : '0.00';
+            const momChange = index > 0 ? ((productData[index].sales - productData[index-1].sales) / productData[index-1].sales * 100).toFixed(2) : '0.00';
             
             const momClass = parseFloat(momChange) >= 0 ? 'text-success' : 'text-danger';
             const momIcon = parseFloat(momChange) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
@@ -343,6 +378,21 @@
     function switchProductView(type) {
         $('.btn-group .btn').removeClass('active');
         event.target.classList.add('active');
+    }
+    
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
+        });
     }
     
     $(document).ready(function() {

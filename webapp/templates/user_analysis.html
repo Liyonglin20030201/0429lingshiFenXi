@@ -7,10 +7,10 @@
             <div class="stat-icon">
                 <i class="bi bi-people"></i>
             </div>
-            <h3 class="stat-value">12,500</h3>
+            <h3 class="stat-value" id="totalUsers">-</h3>
             <p class="stat-label">总用户数</p>
             <div class="stat-change positive">
-                <i class="bi bi-arrow-up-circle"></i> 本月新增 +856
+                <i class="bi bi-arrow-up-circle"></i> 本月新增 <span id="newUsers">-</span>
             </div>
         </div>
     </div>
@@ -20,10 +20,10 @@
             <div class="stat-icon">
                 <i class="bi bi-person-check"></i>
             </div>
-            <h3 class="stat-value">8,200</h3>
+            <h3 class="stat-value" id="activeUsers">-</h3>
             <p class="stat-label">活跃用户</p>
             <div class="stat-change positive">
-                <i class="bi bi-arrow-up-circle"></i> 活跃率 65.6%
+                <i class="bi bi-arrow-up-circle"></i> 活跃率 <span id="activeRate">-</span>
             </div>
         </div>
     </div>
@@ -33,10 +33,10 @@
             <div class="stat-icon">
                 <i class="bi bi-star"></i>
             </div>
-            <h3 class="stat-value">4.2</h3>
+            <h3 class="stat-value" id="avgFrequency">-</h3>
             <p class="stat-label">平均购买频次</p>
             <div class="stat-change positive">
-                <i class="bi bi-arrow-up-circle"></i> 较上月 +0.3
+                <i class="bi bi-arrow-up-circle"></i> 较上月 <span id="freqChange">-</span>
             </div>
         </div>
     </div>
@@ -46,10 +46,10 @@
             <div class="stat-icon">
                 <i class="bi bi-heart"></i>
             </div>
-            <h3 class="stat-value">58.3%</h3>
+            <h3 class="stat-value" id="retentionRate">-</h3>
             <p class="stat-label">用户留存率</p>
             <div class="stat-change negative">
-                <i class="bi bi-arrow-down-circle"></i> 较上月 -2.1%
+                <i class="bi bi-arrow-down-circle"></i> 较上月 <span id="retentionChange">-</span>
             </div>
         </div>
     </div>
@@ -151,16 +151,63 @@
             url: '/api/user/frequency',
             method: 'GET',
             success: function(data) {
+                updateUserStats(data);
                 loadFrequencyChart(data.frequency_distribution);
                 loadUserLevelChart(data.user_levels);
                 loadRetentionChart(data.retention_rates);
                 loadUserLevelTable(data.user_levels);
             },
-            error: handleAjaxError
+            error: function(xhr, status, error) {
+                console.error('加载用户分析数据失败:', error);
+                showEmptyChart(frequencyChart, '暂无用户频次数据');
+                showEmptyChart(userLevelChart, '暂无用户等级数据');
+                showEmptyChart(retentionChart, '暂无留存率数据');
+            }
         });
     }
     
+    function updateUserStats(data) {
+        let totalUsers = 0;
+        let totalSales = 0;
+        let avgFrequency = 0;
+        
+        if (data.user_levels && data.user_levels.length > 0) {
+            totalUsers = data.user_levels.reduce((sum, item) => sum + (item.count || 0), 0);
+            totalSales = data.user_levels.reduce((sum, item) => sum + (item.sales || 0), 0);
+            
+            if (totalUsers > 0 && data.frequency_distribution) {
+                let totalFreq = 0;
+                data.frequency_distribution.forEach(item => {
+                    const count = item.count || 0;
+                    totalFreq += count;
+                });
+                if (totalFreq > 0) {
+                    avgFrequency = (totalFreq / totalUsers).toFixed(1);
+                }
+            }
+        }
+        
+        let retentionRate = '-';
+        if (data.retention_rates && data.retention_rates.rates && data.retention_rates.rates.length > 0) {
+            retentionRate = data.retention_rates.rates[data.retention_rates.rates.length - 1] + '%';
+        }
+        
+        $('#totalUsers').text(formatNumber(totalUsers));
+        $('#newUsers').text('-');
+        $('#activeUsers').text('-');
+        $('#activeRate').text('-');
+        $('#avgFrequency').text(avgFrequency);
+        $('#freqChange').text('-');
+        $('#retentionRate').text(retentionRate);
+        $('#retentionChange').text('-');
+    }
+    
     function loadFrequencyChart(data) {
+        if (!data || data.length === 0) {
+            showEmptyChart(frequencyChart, '暂无用户频次数据');
+            return;
+        }
+        
         frequencyChart.setOption({
             tooltip: {
                 trigger: 'axis',
@@ -210,6 +257,11 @@
     }
     
     function loadUserLevelChart(data) {
+        if (!data || data.length === 0) {
+            showEmptyChart(userLevelChart, '暂无用户等级数据');
+            return;
+        }
+        
         const pieData = data.map(d => ({
             name: d.level,
             value: d.count
@@ -222,7 +274,7 @@
                     const levelData = data.find(d => d.level === params.name);
                     return params.name + '<br/>' +
                         '用户数: ' + formatNumber(params.value) + '<br/>' +
-                        '消费金额: ' + formatMoney(levelData.sales);
+                        '消费金额: ' + formatMoney(levelData ? levelData.sales : 0);
                 }
             },
             legend: {
@@ -257,6 +309,11 @@
     }
     
     function loadRetentionChart(data) {
+        if (!data || !data.labels || data.labels.length === 0) {
+            showEmptyChart(retentionChart, '暂无留存率数据');
+            return;
+        }
+        
         retentionChart.setOption({
             tooltip: {
                 trigger: 'axis',
@@ -313,8 +370,13 @@
         const tbody = $('#userLevelTable tbody');
         tbody.empty();
         
-        const totalUsers = data.reduce((sum, item) => sum + item.count, 0);
-        const totalSales = data.reduce((sum, item) => sum + item.sales, 0);
+        if (!data || data.length === 0) {
+            tbody.append('<tr><td colspan="7" class="text-center text-muted">暂无数据</td></tr>');
+            return;
+        }
+        
+        const totalUsers = data.reduce((sum, item) => sum + (item.count || 0), 0);
+        const totalSales = data.reduce((sum, item) => sum + (item.sales || 0), 0);
         
         const levelColors = {
             '钻石': '#e91e63',
@@ -325,9 +387,9 @@
         };
         
         data.forEach((item, index) => {
-            const userRatio = (item.count / totalUsers * 100).toFixed(2);
-            const contributionRatio = (item.sales / totalSales * 100).toFixed(2);
-            const avgOrderValue = item.sales / (item.count * 4.2);
+            const userRatio = totalUsers > 0 ? ((item.count / totalUsers) * 100).toFixed(2) : '0.00';
+            const contributionRatio = totalSales > 0 ? ((item.sales / totalSales) * 100).toFixed(2) : '0.00';
+            const avgOrderValue = item.count > 0 ? item.sales / (item.count * 4.2) : 0;
             
             const color = levelColors[item.level] || '#667eea';
             
@@ -358,6 +420,21 @@
                     </td>
                 </tr>
             `);
+        });
+    }
+    
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
         });
     }
     

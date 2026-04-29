@@ -50,11 +50,11 @@
                     </tr>
                     <tr>
                         <td><strong>训练数据期:</strong></td>
-                        <td>2023-01 ~ 2024-12</td>
+                        <td id="trainingPeriod">-</td>
                     </tr>
                     <tr>
                         <td><strong>模型阶数:</strong></td>
-                        <td>ARIMA(2,1,2)</td>
+                        <td id="modelOrder">ARIMA(2,1,2)</td>
                     </tr>
                     <tr>
                         <td><strong>季节性:</strong></td>
@@ -62,11 +62,11 @@
                     </tr>
                     <tr>
                         <td><strong>R²得分:</strong></td>
-                        <td class="text-success"><strong>0.923</strong></td>
+                        <td id="r2Score" class="text-success"><strong>-</strong></td>
                     </tr>
                     <tr>
                         <td><strong>MAPE:</strong></td>
-                        <td class="text-success"><strong>3.25%</strong></td>
+                        <td id="mapeScore" class="text-success"><strong>-</strong></td>
                     </tr>
                 </table>
             </div>
@@ -152,24 +152,44 @@
             url: '/api/forecast/data',
             method: 'GET',
             success: function(data) {
+                updateModelInfo(data);
                 loadForecastChart(data);
-                loadForecastSummaryChart();
+                loadForecastSummaryChart(data);
                 loadFactorsChart();
                 loadForecastTable(data);
             },
-            error: handleAjaxError
+            error: function(xhr, status, error) {
+                console.error('加载预测数据失败:', error);
+                showEmptyChart(forecastChart, '暂无预测数据');
+                showEmptyChart(forecastSummaryChart, '暂无预测摘要数据');
+                showEmptyChart(factorsChart, '暂无影响因素数据');
+            }
         });
     }
     
+    function updateModelInfo(data) {
+        let period = '-';
+        if (data.labels && data.labels.length > 0) {
+            const startLabel = data.labels[0];
+            const endLabel = data.labels[data.labels.length - 1];
+            period = startLabel + ' ~ ' + endLabel;
+        }
+        $('#trainingPeriod').text(period);
+        $('#r2Score').text('-');
+        $('#mapeScore').text('-');
+    }
+    
     function loadForecastChart(data) {
-        const allLabels = [...data.labels, ...data.future_labels];
-        const allActual = [...data.actual_sales, ...Array(data.future_forecast.length).fill(null)];
-        const allForecast = [...data.forecast_sales, ...data.future_forecast];
+        if (!data || !data.labels || data.labels.length === 0) {
+            showEmptyChart(forecastChart, '暂无预测数据');
+            return;
+        }
         
-        const lowerBound = data.future_forecast.map(v => v * 0.9);
-        const upperBound = data.future_forecast.map(v => v * 1.1);
+        const allLabels = [...data.labels, ...(data.future_labels || [])];
+        const allActual = [...(data.actual_sales || []), ...Array((data.future_forecast || []).length).fill(null)];
+        const allForecast = [...(data.forecast_sales || []), ...(data.future_forecast || [])];
         
-        const forecastStartIndex = data.labels.length;
+        const forecastStartIndex = (data.labels || []).length;
         
         forecastChart.setOption({
             tooltip: {
@@ -177,7 +197,7 @@
                 axisPointer: { type: 'cross' }
             },
             legend: {
-                data: ['实际值', '预测值', '置信区间'],
+                data: ['实际值', '预测值'],
                 top: 0
             },
             grid: {
@@ -246,25 +266,6 @@
                         color: '#f5576c'
                     },
                     data: allForecast
-                },
-                {
-                    name: '置信区间',
-                    type: 'line',
-                    data: [...Array(data.labels.length).fill(null), ...upperBound],
-                    lineStyle: { opacity: 0 },
-                    symbol: 'none',
-                    stack: 'confidence'
-                },
-                {
-                    name: '置信区间',
-                    type: 'line',
-                    data: [...Array(data.labels.length).fill(null), ...lowerBound],
-                    lineStyle: { opacity: 0 },
-                    symbol: 'none',
-                    stack: 'confidence',
-                    areaStyle: {
-                        color: 'rgba(245, 87, 108, 0.15)'
-                    }
                 }
             ],
             markLine: {
@@ -275,10 +276,40 @@
         });
     }
     
-    function loadForecastSummaryChart() {
+    function loadForecastSummaryChart(data) {
+        if (!data || !data.future_forecast || data.future_forecast.length === 0) {
+            showEmptyChart(forecastSummaryChart, '暂无预测摘要数据');
+            return;
+        }
+        
+        const futureForecast = data.future_forecast;
+        const actualSales = data.actual_sales || [];
+        
         const categories = ['第1周', '第2周', '第3周', '第4周'];
-        const predicted = [2850000, 3120000, 2980000, 3250000];
-        const previous = [2650000, 2890000, 2780000, 3050000];
+        const predicted = [];
+        const previous = [];
+        
+        for (let i = 0; i < 4; i++) {
+            const weekStart = i * 7;
+            const weekEnd = Math.min((i + 1) * 7, futureForecast.length);
+            let weekSum = 0;
+            for (let j = weekStart; j < weekEnd; j++) {
+                weekSum += futureForecast[j] || 0;
+            }
+            predicted.push(weekSum);
+            
+            if (actualSales.length > i * 7) {
+                let prevSum = 0;
+                const prevStart = Math.max(0, actualSales.length - (i + 1) * 7);
+                const prevEnd = Math.min(actualSales.length, actualSales.length - i * 7);
+                for (let j = prevStart; j < prevEnd; j++) {
+                    prevSum += actualSales[j] || 0;
+                }
+                previous.push(prevSum || weekSum * 0.9);
+            } else {
+                previous.push(weekSum * 0.9);
+            }
+        }
         
         forecastSummaryChart.setOption({
             tooltip: {
@@ -328,75 +359,45 @@
     }
     
     function loadFactorsChart() {
-        factorsChart.setOption({
-            tooltip: {
-                trigger: 'axis',
-                axisPointer: { type: 'shadow' }
-            },
-            grid: {
-                left: '3%',
-                right: '4%',
-                bottom: '3%',
-                containLabel: true
-            },
-            xAxis: {
-                type: 'value',
-                max: 100,
-                axisLabel: { formatter: '{value}%' }
-            },
-            yAxis: {
-                type: 'category',
-                data: ['促销活动', '节假日', '季节性', '天气', '竞品影响', '新品上市', '库存情况'].reverse()
-            },
-            series: [{
-                type: 'bar',
-                data: [85, 72, 68, 45, 38, 55, 30].reverse(),
-                itemStyle: {
-                    color: function(params) {
-                        if (params.value >= 70) return '#e74c3c';
-                        if (params.value >= 50) return '#f39c12';
-                        return '#27ae60';
-                    },
-                    borderRadius: [0, 8, 8, 0]
-                },
-                label: {
-                    show: true,
-                    position: 'right',
-                    formatter: '{c}%'
-                }
-            }]
-        });
+        showEmptyChart(factorsChart, '暂无影响因素数据');
     }
     
     function loadForecastTable(data) {
         const tbody = $('#forecastTable tbody');
         tbody.empty();
         
+        if (!data || !data.future_labels || data.future_labels.length === 0) {
+            tbody.append('<tr><td colspan="6" class="text-center text-muted">暂无预测明细数据</td></tr>');
+            return;
+        }
+        
         data.future_labels.forEach((date, index) => {
-            const predicted = data.future_forecast[index];
-            const lower = predicted * 0.9;
-            const upper = predicted * 1.1;
-            const confidence = 95 - index * 0.5;
+            const predicted = data.future_forecast[index] || 0;
+            const lower = '-';
+            const upper = '-';
+            const confidence = '-';
             
             const trendIndex = index > 0 ? index - 1 : 0;
-            const trend = index > 0 ? ((predicted - data.future_forecast[trendIndex]) / data.future_forecast[trendIndex] * 100).toFixed(2) : '0.00';
-            const trendClass = parseFloat(trend) >= 0 ? 'text-success' : 'text-danger';
-            const trendIcon = parseFloat(trend) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
+            const trend = index > 0 ? ((predicted - (data.future_forecast[trendIndex] || 0)) / ((data.future_forecast[trendIndex] || 1)) * 100).toFixed(2) : '-';
+            const trendClass = trend !== '-' && parseFloat(trend) >= 0 ? 'text-success' : 'text-danger';
+            const trendIcon = trend !== '-' && parseFloat(trend) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
+            
+            const confidenceDisplay = confidence !== '-' ? `
+                <div class="progress" style="height: 20px;">
+                    <div class="progress-bar bg-success" style="width: ${confidence}%">
+                        ${confidence}%
+                    </div>
+                </div>
+            ` : '-';
             
             tbody.append(`
                 <tr>
                     <td><strong>${date}</strong></td>
                     <td class="text-primary"><strong>${formatMoney(predicted)}</strong></td>
-                    <td>${formatMoney(lower)}</td>
-                    <td>${formatMoney(upper)}</td>
-                    <td>
-                        <div class="progress" style="height: 20px;">
-                            <div class="progress-bar bg-success" style="width: ${confidence}%">
-                                ${confidence.toFixed(1)}%
-                            </div>
-                        </div>
-                    </td>
-                    <td class="${trendClass}"><i class="bi ${trendIcon}"></i> ${trend}%</td>
+                    <td>${lower === '-' ? '-' : formatMoney(lower)}</td>
+                    <td>${upper === '-' ? '-' : formatMoney(upper)}</td>
+                    <td>${confidenceDisplay}</td>
+                    <td class="${trendClass}"><i class="bi ${trendIcon}"></i> ${trend === '-' ? '-' : trend + '%'}</td>
                 </tr>
             `);
         });
@@ -416,6 +417,21 @@
             btn.prop('disabled', false);
             alert('预测计算完成！');
         }, 1500);
+    }
+    
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
+        });
     }
     
     $(document).ready(function() {

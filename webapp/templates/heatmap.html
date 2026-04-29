@@ -133,11 +133,21 @@
                 loadHeatmapRankChart(data);
                 loadHeatmapTable(data);
             },
-            error: handleAjaxError
+            error: function(xhr, status, error) {
+                console.error('加载热力图数据失败:', error);
+                showEmptyChart(heatmapChart, '暂无热力图数据');
+                showEmptyChart(calendarHeatmap, '暂无月度热力数据');
+                showEmptyChart(heatmapRankChart, '暂无区域排行数据');
+            }
         });
     }
     
     function loadHeatmapChart(data) {
+        if (!data || data.length === 0) {
+            showEmptyChart(heatmapChart, '暂无热力图数据');
+            return;
+        }
+        
         const type = $('#heatmapType').val();
         const month = $('#heatmapMonth').val();
         
@@ -151,13 +161,13 @@
             if (!regionData[item.name]) {
                 regionData[item.name] = {
                     name: item.name,
-                    coord: regionGeoData[item.name],
+                    coord: regionGeoData[item.name] || [104, 35],
                     sales: 0,
                     volume: 0
                 };
             }
-            regionData[item.name].sales += item.sales;
-            regionData[item.name].volume += item.volume;
+            regionData[item.name].sales += item.sales || 0;
+            regionData[item.name].volume += item.volume || 0;
         });
         
         const mapData = Object.values(regionData).map(item => ({
@@ -165,7 +175,7 @@
             value: [item.coord[0], item.coord[1], type === 'sales' ? item.sales : item.volume]
         }));
         
-        const maxValue = Math.max(...mapData.map(d => d.value[2]));
+        const maxValue = mapData.length > 0 ? Math.max(...mapData.map(d => d.value[2])) : 0;
         
         heatmapChart.setOption({
             title: {
@@ -234,6 +244,7 @@
                 type: 'scatter',
                 coordinateSystem: 'geo',
                 symbolSize: function(val) {
+                    if (maxValue === 0) return 20;
                     const size = Math.sqrt(val[2] / maxValue) * 60 + 15;
                     return size;
                 },
@@ -280,7 +291,12 @@
     }
     
     function loadCalendarHeatmap(data) {
-        const regions = ['华东', '华南', '华北', '华中', '西南', '东北', '西北'];
+        if (!data || data.length === 0) {
+            showEmptyChart(calendarHeatmap, '暂无月度热力数据');
+            return;
+        }
+        
+        const regions = Object.keys(regionGeoData);
         const months = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
         
         const heatmapData = [];
@@ -289,7 +305,7 @@
         regions.forEach((region, y) => {
             months.forEach((month, x) => {
                 const item = data.find(d => d.name === region && d.month === month);
-                const sales = item ? item.sales : Math.random() * 3000000 + 500000;
+                const sales = item ? (item.sales || 0) : 0;
                 heatmapData.push([x, y, sales]);
             });
         });
@@ -357,6 +373,11 @@
     }
     
     function loadHeatmapRankChart(data) {
+        if (!data || data.length === 0) {
+            showEmptyChart(heatmapRankChart, '暂无区域排行数据');
+            return;
+        }
+        
         const regionData = {};
         data.forEach(item => {
             if (!regionData[item.name]) {
@@ -366,8 +387,8 @@
                     volume: 0
                 };
             }
-            regionData[item.name].sales += item.sales;
-            regionData[item.name].volume += item.volume;
+            regionData[item.name].sales += item.sales || 0;
+            regionData[item.name].volume += item.volume || 0;
         });
         
         const sortedData = Object.values(regionData).sort((a, b) => b.sales - a.sales);
@@ -421,6 +442,11 @@
         const tbody = $('#heatmapTable tbody');
         tbody.empty();
         
+        if (!data || data.length === 0) {
+            tbody.append('<tr><td colspan="7" class="text-center text-muted">暂无数据</td></tr>');
+            return;
+        }
+        
         const regionData = {};
         data.forEach(item => {
             if (!regionData[item.name]) {
@@ -435,21 +461,21 @@
             }
             
             if (item.month >= 1 && item.month <= 3) {
-                regionData[item.name].q1 += item.sales;
+                regionData[item.name].q1 += item.sales || 0;
             } else if (item.month >= 4 && item.month <= 6) {
-                regionData[item.name].q2 += item.sales;
+                regionData[item.name].q2 += item.sales || 0;
             } else if (item.month >= 7 && item.month <= 9) {
-                regionData[item.name].q3 += item.sales;
+                regionData[item.name].q3 += item.sales || 0;
             } else {
-                regionData[item.name].q4 += item.sales;
+                regionData[item.name].q4 += item.sales || 0;
             }
-            regionData[item.name].total += item.sales;
+            regionData[item.name].total += item.sales || 0;
         });
         
         const sortedData = Object.values(regionData).sort((a, b) => b.total - a.total);
         
         sortedData.forEach((item, index) => {
-            const yoyGrowth = (Math.random() * 30 - 5).toFixed(2);
+            const yoyGrowth = '-';
             const yoyClass = parseFloat(yoyGrowth) >= 0 ? 'text-success' : 'text-danger';
             const yoyIcon = parseFloat(yoyGrowth) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
             
@@ -464,6 +490,21 @@
                     <td class="${yoyClass}"><i class="bi ${yoyIcon}"></i> ${yoyGrowth}%</td>
                 </tr>
             `);
+        });
+    }
+    
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
         });
     }
     

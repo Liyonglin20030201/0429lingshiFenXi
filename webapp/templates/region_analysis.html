@@ -138,7 +138,7 @@
                     };
                 });
                 
-                const maxValue = Math.max(...mapData.map(d => d.value));
+                const maxValue = mapData.length > 0 ? Math.max(...mapData.map(d => d.value)) : 0;
                 
                 regionMapChart.setOption({
                     title: {
@@ -200,6 +200,7 @@
                             type: 'scatter',
                             coordinateSystem: 'geo',
                             symbolSize: function(val) {
+                                if (maxValue === 0) return 20;
                                 return 15 + (val[2] / maxValue) * 40;
                             },
                             data: mapData.map(function(item) {
@@ -229,6 +230,7 @@
                             type: 'effectScatter',
                             coordinateSystem: 'geo',
                             symbolSize: function(val) {
+                                if (maxValue === 0) return 20;
                                 return 15 + (val[2] / maxValue) * 40;
                             },
                             data: mapData.map(function(item) {
@@ -254,11 +256,20 @@
                 loadRegionRankChart(data);
                 loadRegionTable(data);
             },
-            error: handleAjaxError
+            error: function(xhr, status, error) {
+                console.error('加载区域销售数据失败:', error);
+                showEmptyChart(regionMapChart, '暂无区域销售数据');
+                showEmptyChart(regionRankChart, '暂无区域排行数据');
+            }
         });
     }
     
     function loadRegionRankChart(data) {
+        if (!data || data.length === 0) {
+            showEmptyChart(regionRankChart, '暂无区域排行数据');
+            return;
+        }
+        
         const sortedData = data.sort((a, b) => b.sales - a.sales);
         
         regionRankChart.setOption({
@@ -315,6 +326,11 @@
             method: 'GET',
             data: { region: region },
             success: function(data) {
+                if (!data.categories || data.categories.length === 0) {
+                    showEmptyChart(regionCategoryChart, '暂无品类数据');
+                    return;
+                }
+                
                 regionCategoryChart.setOption({
                     tooltip: {
                         trigger: 'axis',
@@ -380,7 +396,10 @@
                     ]
                 });
             },
-            error: handleAjaxError
+            error: function(xhr, status, error) {
+                console.error('加载区域品类数据失败:', error);
+                showEmptyChart(regionCategoryChart, '暂无品类数据');
+            }
         });
     }
     
@@ -388,13 +407,18 @@
         const tbody = $('#regionTable tbody');
         tbody.empty();
         
+        if (!data || data.length === 0) {
+            tbody.append('<tr><td colspan="8" class="text-center text-muted">暂无数据</td></tr>');
+            return;
+        }
+        
         const sortedData = data.sort((a, b) => b.sales - a.sales);
         const totalSales = data.reduce((sum, item) => sum + item.sales, 0);
         
         sortedData.forEach((item, index) => {
-            const marketShare = (item.sales / totalSales * 100).toFixed(2);
-            const momChange = (Math.random() * 20 - 5).toFixed(2);
-            const avgOrderValue = item.sales / (item.volume / 5);
+            const marketShare = totalSales > 0 ? (item.sales / totalSales * 100).toFixed(2) : '0.00';
+            const momChange = (index > 0 ? ((sortedData[index].sales - sortedData[index-1].sales) / sortedData[index-1].sales * 100).toFixed(2) : '0.00');
+            const avgOrderValue = item.volume > 0 ? item.sales / (item.volume / 5) : 0;
             
             const momClass = parseFloat(momChange) >= 0 ? 'text-success' : 'text-danger';
             const momIcon = parseFloat(momChange) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
@@ -420,6 +444,21 @@
                     <td class="${momClass}"><i class="bi ${momIcon}"></i> ${momChange}%</td>
                 </tr>
             `);
+        });
+    }
+    
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
         });
     }
     

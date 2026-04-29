@@ -209,15 +209,32 @@
                     }
                 });
                 
+                loadWeeklyChart(labels, sales);
+                loadMonthlyCompareChart(labels, sales);
                 updateTrendTable(labels, sales);
             },
-            error: handleAjaxError
+            error: function(xhr, status, error) {
+                console.error('加载销售趋势数据失败:', error);
+                showEmptyChart(salesTrendLineChart, '暂无销售趋势数据');
+                showEmptyChart(weeklyChart, '暂无周销售数据');
+                showEmptyChart(monthlyCompareChart, '暂无月度对比数据');
+            }
         });
     }
     
-    function loadWeeklyChart() {
+    function loadWeeklyChart(labels, sales) {
+        if (!labels || !sales || labels.length === 0) {
+            showEmptyChart(weeklyChart, '暂无周销售数据');
+            return;
+        }
+        
         const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-        const sales = [45000, 52000, 48000, 55000, 62000, 85000, 78000];
+        const weeklySales = [0, 0, 0, 0, 0, 0, 0];
+        
+        for (let i = 0; i < labels.length; i++) {
+            const dayIndex = i % 7;
+            weeklySales[dayIndex] += sales[i] || 0;
+        }
         
         weeklyChart.setOption({
             tooltip: {
@@ -241,7 +258,7 @@
             },
             series: [{
                 type: 'bar',
-                data: sales,
+                data: weeklySales,
                 itemStyle: {
                     color: function(params) {
                         const colorList = ['#667eea', '#764ba2', '#11998e', '#38ef7d', '#f093fb', '#f5576c', '#4facfe'];
@@ -267,10 +284,38 @@
         });
     }
     
-    function loadMonthlyCompareChart() {
-        const months = ['1月', '2月', '3月', '4月', '5月', '6月'];
-        const sales2023 = [850000, 780000, 920000, 880000, 950000, 1020000];
-        const sales2024 = [980000, 890000, 1050000, 1120000, 1180000, 1250000];
+    function loadMonthlyCompareChart(labels, sales) {
+        if (!labels || !sales || labels.length === 0) {
+            showEmptyChart(monthlyCompareChart, '暂无月度对比数据');
+            return;
+        }
+        
+        const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+        const currentYear = new Date().getFullYear();
+        const lastYear = currentYear - 1;
+        
+        const currentYearSales = new Array(12).fill(0);
+        const lastYearSales = new Array(12).fill(0);
+        
+        for (let i = 0; i < labels.length; i++) {
+            const label = labels[i];
+            let month = 0;
+            let year = currentYear;
+            
+            if (label.includes('-')) {
+                const parts = label.split('-');
+                year = parseInt(parts[0]);
+                month = parseInt(parts[1]) - 1;
+            } else if (label.includes('W')) {
+                month = Math.floor((parseInt(label.split('W')[1]) - 1) / 4);
+            }
+            
+            if (year === currentYear && month >= 0 && month < 12) {
+                currentYearSales[month] += sales[i] || 0;
+            } else if (year === lastYear && month >= 0 && month < 12) {
+                lastYearSales[month] += sales[i] || 0;
+            }
+        }
         
         monthlyCompareChart.setOption({
             tooltip: {
@@ -278,7 +323,7 @@
                 axisPointer: { type: 'shadow' }
             },
             legend: {
-                data: ['2023年', '2024年'],
+                data: [lastYear + '年', currentYear + '年'],
                 top: 0
             },
             grid: {
@@ -298,20 +343,20 @@
             },
             series: [
                 {
-                    name: '2023年',
+                    name: lastYear + '年',
                     type: 'bar',
-                    data: sales2023,
+                    data: lastYearSales,
                     itemStyle: {
-                        color: '#667eea',
+                        color: '#ccc',
                         borderRadius: [4, 4, 0, 0]
                     }
                 },
                 {
-                    name: '2024年',
+                    name: currentYear + '年',
                     type: 'bar',
-                    data: sales2024,
+                    data: currentYearSales,
                     itemStyle: {
-                        color: '#38ef7d',
+                        color: '#667eea',
                         borderRadius: [4, 4, 0, 0]
                     }
                 }
@@ -323,14 +368,19 @@
         const tbody = $('#trendTable tbody');
         tbody.empty();
         
+        if (!labels || !sales || labels.length === 0) {
+            tbody.append('<tr><td colspan="6" class="text-center text-muted">暂无数据</td></tr>');
+            return;
+        }
+        
         for (let i = labels.length - 1; i >= Math.max(0, labels.length - 10); i--) {
             const momGrowth = i > 0 ? ((sales[i] - sales[i-1]) / sales[i-1] * 100).toFixed(2) : '-';
-            const yoyGrowth = (Math.random() * 20 - 5).toFixed(2);
+            const yoyGrowth = '-';
             
-            const momClass = parseFloat(momGrowth) >= 0 ? 'text-success' : 'text-danger';
-            const yoyClass = parseFloat(yoyGrowth) >= 0 ? 'text-success' : 'text-danger';
-            const momIcon = parseFloat(momGrowth) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
-            const yoyIcon = parseFloat(yoyGrowth) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
+            const momClass = momGrowth !== '-' && parseFloat(momGrowth) >= 0 ? 'text-success' : 'text-danger';
+            const yoyClass = yoyGrowth !== '-' && parseFloat(yoyGrowth) >= 0 ? 'text-success' : 'text-danger';
+            const momIcon = momGrowth !== '-' && parseFloat(momGrowth) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
+            const yoyIcon = yoyGrowth !== '-' && parseFloat(yoyGrowth) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
             
             const statusClass = sales[i] > 800000 ? 'badge-success' : (sales[i] > 500000 ? 'badge-warning' : 'badge-danger');
             const statusText = sales[i] > 800000 ? '高' : (sales[i] > 500000 ? '中' : '低');
@@ -348,11 +398,24 @@
         }
     }
     
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
+        });
+    }
+    
     $(document).ready(function() {
         initCharts();
         loadSalesTrend('month');
-        loadWeeklyChart();
-        loadMonthlyCompareChart();
         
         $('#trendPeriod').on('change', function() {
             loadSalesTrend($(this).val());
