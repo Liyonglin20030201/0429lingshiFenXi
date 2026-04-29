@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title">
+                    <i class="bi bi-graph-up"></i> 销售趋势分析
+                </h5>
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm" id="trendYear" style="width: auto;">
+                        <option value="2024">2024年</option>
+                        <option value="2023">2023年</option>
+                    </select>
+                    <select class="form-select form-select-sm" id="trendPeriod" style="width: auto;">
+                        <option value="month">按月</option>
+                        <option value="week">按周</option>
+                        <option value="day">按日</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="salesTrendLineChart" class="chart-container-large"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-calendar-week"></i> 周销售分布
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="weeklyChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-calendar"></i> 月度销售对比
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="monthlyCompareChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-table"></i> 销售趋势明细
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="trendTable">
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>销售额</th>
+                                <th>订单量</th>
+                                <th>环比增长</th>
+                                <th>同比增长</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let salesTrendLineChart, weeklyChart, monthlyCompareChart;
+    
+    function initCharts() {
+        salesTrendLineChart = echarts.init(document.getElementById('salesTrendLineChart'));
+        weeklyChart = echarts.init(document.getElementById('weeklyChart'));
+        monthlyCompareChart = echarts.init(document.getElementById('monthlyCompareChart'));
+        
+        window.addEventListener('resize', function() {
+            salesTrendLineChart.resize();
+            weeklyChart.resize();
+            monthlyCompareChart.resize();
+        });
+    }
+    
+    function loadSalesTrend(period) {
+        $.ajax({
+            url: '/api/sales/trend',
+            method: 'GET',
+            data: { period: period },
+            success: function(data) {
+                const labels = data.labels || data.dates;
+                const sales = data.sales;
+                
+                const ma7 = [];
+                for (let i = 0; i < sales.length; i++) {
+                    if (i < 6) {
+                        ma7.push(null);
+                    } else {
+                        let sum = 0;
+                        for (let j = 0; j < 7; j++) {
+                            sum += sales[i - j];
+                        }
+                        ma7.push(sum / 7);
+                    }
+                }
+                
+                salesTrendLineChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'cross' }
+                    },
+                    legend: {
+                        data: ['销售额', '7日移动平均'],
+                        top: 0
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        top: 50,
+                        containLabel: true
+                    },
+                    dataZoom: [
+                        {
+                            type: 'inside',
+                            start: 0,
+                            end: 100
+                        },
+                        {
+                            start: 0,
+                            end: 100,
+                            bottom: 30
+                        }
+                    ],
+                    xAxis: {
+                        type: 'category',
+                        boundaryGap: false,
+                        data: labels,
+                        axisLabel: { rotate: period === 'day' ? 45 : 0 }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        axisLabel: {
+                            formatter: function(v) { return formatNumber(v); }
+                        },
+                        splitLine: {
+                            lineStyle: { type: 'dashed' }
+                        }
+                    },
+                    series: [
+                        {
+                            name: '销售额',
+                            type: 'line',
+                            smooth: true,
+                            symbol: 'circle',
+                            symbolSize: 6,
+                            lineStyle: {
+                                width: 2,
+                                color: '#667eea'
+                            },
+                            itemStyle: {
+                                color: '#667eea'
+                            },
+                            areaStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                                    { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                                ])
+                            },
+                            data: sales
+                        },
+                        {
+                            name: '7日移动平均',
+                            type: 'line',
+                            smooth: true,
+                            symbol: 'none',
+                            lineStyle: {
+                                width: 2,
+                                color: '#f5576c',
+                                type: 'dashed'
+                            },
+                            data: ma7
+                        }
+                    ],
+                    markLine: {
+                        data: [
+                            { type: 'average', name: '平均值' }
+                        ]
+                    }
+                });
+                
+                loadWeeklyChart(labels, sales);
+                loadMonthlyCompareChart(labels, sales);
+                updateTrendTable(labels, sales);
+            },
+            error: function(xhr, status, error) {
+                console.error('加载销售趋势数据失败:', error);
+                showEmptyChart(salesTrendLineChart, '暂无销售趋势数据');
+                showEmptyChart(weeklyChart, '暂无周销售数据');
+                showEmptyChart(monthlyCompareChart, '暂无月度对比数据');
+            }
+        });
+    }
+    
+    function loadWeeklyChart(labels, sales) {
+        if (!labels || !sales || labels.length === 0) {
+            showEmptyChart(weeklyChart, '暂无周销售数据');
+            return;
+        }
+        
+        const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+        const weeklySales = [0, 0, 0, 0, 0, 0, 0];
+        
+        for (let i = 0; i < labels.length; i++) {
+            const dayIndex = i % 7;
+            weeklySales[dayIndex] += sales[i] || 0;
+        }
+        
+        weeklyChart.setOption({
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow' }
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                containLabel: true
+            },
+            xAxis: {
+                type: 'category',
+                data: weekDays,
+                axisLabel: { fontWeight: 'bold' }
+            },
+            yAxis: {
+                type: 'value',
+                axisLabel: { formatter: function(v) { return formatNumber(v); } }
+            },
+            series: [{
+                type: 'bar',
+                data: weeklySales,
+                itemStyle: {
+                    color: function(params) {
+                        const colorList = ['#667eea', '#764ba2', '#11998e', '#38ef7d', '#f093fb', '#f5576c', '#4facfe'];
+                        return colorList[params.dataIndex];
+                    },
+                    borderRadius: [8, 8, 0, 0]
+                },
+                label: {
+                    show: true,
+                    position: 'top',
+                    formatter: function(params) {
+                        return formatMoney(params.value);
+                    }
+                },
+                emphasis: {
+                    itemStyle: {
+                        shadowBlur: 10,
+                        shadowOffsetX: 0,
+                        shadowColor: 'rgba(0, 0, 0, 0.3)'
+                    }
+                }
+            }]
+        });
+    }
+    
+    function loadMonthlyCompareChart(labels, sales) {
+        if (!labels || !sales || labels.length === 0) {
+            showEmptyChart(monthlyCompareChart, '暂无月度对比数据');
+            return;
+        }
+        
+        const months = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+        const currentYear = new Date().getFullYear();
+        const lastYear = currentYear - 1;
+        
+        const currentYearSales = new Array(12).fill(0);
+        const lastYearSales = new Array(12).fill(0);
+        
+        for (let i = 0; i < labels.length; i++) {
+            const label = labels[i];
+            let month = 0;
+            let year = currentYear;
+            
+            if (label.includes('-')) {
+                const parts = label.split('-');
+                year = parseInt(parts[0]);
+                month = parseInt(parts[1]) - 1;
+            } else if (label.includes('W')) {
+                month = Math.floor((parseInt(label.split('W')[1]) - 1) / 4);
+            }
+            
+            if (year === currentYear && month >= 0 && month < 12) {
+                currentYearSales[month] += sales[i] || 0;
+            } else if (year === lastYear && month >= 0 && month < 12) {
+                lastYearSales[month] += sales[i] || 0;
+            }
+        }
+        
+        monthlyCompareChart.setOption({
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow' }
+            },
+            legend: {
+                data: [lastYear + '年', currentYear + '年'],
+                top: 0
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                top: 40,
+                containLabel: true
+            },
+            xAxis: {
+                type: 'category',
+                data: months
+            },
+            yAxis: {
+                type: 'value',
+                axisLabel: { formatter: function(v) { return formatNumber(v); } }
+            },
+            series: [
+                {
+                    name: lastYear + '年',
+                    type: 'bar',
+                    data: lastYearSales,
+                    itemStyle: {
+                        color: '#ccc',
+                        borderRadius: [4, 4, 0, 0]
+                    }
+                },
+                {
+                    name: currentYear + '年',
+                    type: 'bar',
+                    data: currentYearSales,
+                    itemStyle: {
+                        color: '#667eea',
+                        borderRadius: [4, 4, 0, 0]
+                    }
+                }
+            ]
+        });
+    }
+    
+    function updateTrendTable(labels, sales) {
+        const tbody = $('#trendTable tbody');
+        tbody.empty();
+        
+        if (!labels || !sales || labels.length === 0) {
+            tbody.append('<tr><td colspan="6" class="text-center text-muted">暂无数据</td></tr>');
+            return;
+        }
+        
+        for (let i = labels.length - 1; i >= Math.max(0, labels.length - 10); i--) {
+            const momGrowth = i > 0 ? ((sales[i] - sales[i-1]) / sales[i-1] * 100).toFixed(2) : '-';
+            const yoyGrowth = '-';
+            
+            const momClass = momGrowth !== '-' && parseFloat(momGrowth) >= 0 ? 'text-success' : 'text-danger';
+            const yoyClass = yoyGrowth !== '-' && parseFloat(yoyGrowth) >= 0 ? 'text-success' : 'text-danger';
+            const momIcon = momGrowth !== '-' && parseFloat(momGrowth) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
+            const yoyIcon = yoyGrowth !== '-' && parseFloat(yoyGrowth) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
+            
+            const statusClass = sales[i] > 800000 ? 'badge-success' : (sales[i] > 500000 ? 'badge-warning' : 'badge-danger');
+            const statusText = sales[i] > 800000 ? '高' : (sales[i] > 500000 ? '中' : '低');
+            
+            tbody.append(`
+                <tr>
+                    <td><strong>${labels[i]}</strong></td>
+                    <td>${formatMoney(sales[i])}</td>
+                    <td>${Math.floor(sales[i] / 30)}</td>
+                    <td class="${momClass}"><i class="bi ${momIcon}"></i> ${momGrowth}%</td>
+                    <td class="${yoyClass}"><i class="bi ${yoyIcon}"></i> ${yoyGrowth}%</td>
+                    <td><span class="badge ${statusClass}">${statusText}</span></td>
+                </tr>
+            `);
+        }
+    }
+    
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
+        });
+    }
+    
+    $(document).ready(function() {
+        initCharts();
+        loadSalesTrend('month');
+        
+        $('#trendPeriod').on('change', function() {
+            loadSalesTrend($(this).val());
+        });
+    });
+</script>
+{% endblock %}

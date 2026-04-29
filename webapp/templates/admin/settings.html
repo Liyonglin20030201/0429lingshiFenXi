@@ -1,0 +1,496 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-xl-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-gear"></i> 设置菜单
+                </h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="list-group list-group-flush">
+                    <button class="list-group-item list-group-item-action active" onclick="showSettingSection('general')">
+                        <i class="bi bi-sliders"></i> 通用设置
+                    </button>
+                    <button class="list-group-item list-group-item-action" onclick="showSettingSection('hadoop')">
+                        <i class="bi bi-hdd-network"></i> Hadoop配置
+                    </button>
+                    <button class="list-group-item list-group-item-action" onclick="showSettingSection('hive')">
+                        <i class="bi bi-database"></i> Hive配置
+                    </button>
+                    <button class="list-group-item list-group-item-action" onclick="showSettingSection('email')">
+                        <i class="bi bi-envelope"></i> 邮件通知
+                    </button>
+                    <button class="list-group-item list-group-item-action" onclick="showSettingSection('security')">
+                        <i class="bi bi-shield-lock"></i> 安全设置
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-9">
+        <div id="generalSection" class="setting-section">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-sliders"></i> 通用设置
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form>
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">系统名称</label>
+                                <input type="text" class="form-control" value="零食销售大数据分析系统">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">系统版本</label>
+                                <input type="text" class="form-control" value="1.0.0" disabled>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">默认语言</label>
+                                <select class="form-select">
+                                    <option selected>简体中文</option>
+                                    <option>English</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">默认时区</label>
+                                <select class="form-select">
+                                    <option selected>Asia/Shanghai (UTC+8)</option>
+                                    <option>UTC</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">数据保留天数</label>
+                                <input type="number" class="form-control" value="90">
+                                <small class="text-muted">超过此天数的数据将被归档</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">日志保留天数</label>
+                                <input type="number" class="form-control" value="30">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="enableEmail" checked>
+                                <label class="form-check-label" for="enableEmail">
+                                    启用邮件通知
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="enableLog" checked>
+                                <label class="form-check-label" for="enableLog">
+                                    启用操作日志
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="enableDebug">
+                                <label class="form-check-label" for="enableDebug">
+                                    启用调试模式
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <button type="button" class="btn btn-primary" onclick="saveSettings()">
+                            <i class="bi bi-check-circle"></i> 保存设置
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div id="hadoopSection" class="setting-section" style="display: none;">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-hdd-network"></i> Hadoop配置
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form>
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> 配置Hadoop集群连接信息，用于分布式计算和数据存储。
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-8">
+                                <label class="form-label">NameNode 主机地址</label>
+                                <input type="text" class="form-control" value="localhost">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">端口</label>
+                                <input type="number" class="form-control" value="9000">
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">HDFS 基础路径</label>
+                                <input type="text" class="form-control" value="/user/hadoop/snack_sales">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Hadoop 用户名</label>
+                                <input type="text" class="form-control" value="hadoop">
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">MapReduce 作业队列</label>
+                                <input type="text" class="form-control" value="default">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">默认副本数</label>
+                                <input type="number" class="form-control" value="3">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label">Hadoop 配置路径</label>
+                            <input type="text" class="form-control" value="/usr/local/hadoop/etc/hadoop">
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-primary" onclick="testHadoopConnection()">
+                                <i class="bi bi-plug"></i> 测试连接
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="saveSettings()">
+                                <i class="bi bi-check-circle"></i> 保存设置
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div id="hiveSection" class="setting-section" style="display: none;">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-database"></i> Hive配置
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form>
+                        <div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> 配置Hive数据仓库连接信息，用于数据存储和查询。
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-8">
+                                <label class="form-label">HiveServer2 主机地址</label>
+                                <input type="text" class="form-control" value="localhost">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">端口</label>
+                                <input type="number" class="form-control" value="10000">
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">Hive 数据库名</label>
+                                <input type="text" class="form-control" value="snack_sales_db">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">认证方式</label>
+                                <select class="form-select">
+                                    <option selected>NOSASL</option>
+                                    <option>LDAP</option>
+                                    <option>KERBEROS</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">用户名</label>
+                                <input type="text" class="form-control" value="hadoop">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">密码</label>
+                                <input type="password" class="form-control" placeholder="留空则不使用密码">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label">默认数据格式</label>
+                            <select class="form-select">
+                                <option selected>ORC</option>
+                                <option>Parquet</option>
+                                <option>TextFile</option>
+                                <option>SequenceFile</option>
+                            </select>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="hiveCompress" checked>
+                                <label class="form-check-label" for="hiveCompress">
+                                    启用数据压缩 (Snappy)
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="hivePartition" checked>
+                                <label class="form-check-label" for="hivePartition">
+                                    自动分区管理
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-primary" onclick="testHiveConnection()">
+                                <i class="bi bi-plug"></i> 测试连接
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="saveSettings()">
+                                <i class="bi bi-check-circle"></i> 保存设置
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div id="emailSection" class="setting-section" style="display: none;">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-envelope"></i> 邮件通知设置
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form>
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">SMTP 服务器</label>
+                                <input type="text" class="form-control" value="smtp.example.com">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">端口</label>
+                                <input type="number" class="form-control" value="587">
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label">加密方式</label>
+                                <select class="form-select">
+                                    <option selected>STARTTLS</option>
+                                    <option>SSL</option>
+                                    <option>无</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">发件人邮箱</label>
+                                <input type="email" class="form-control" value="noreply@example.com">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">发件人名称</label>
+                                <input type="text" class="form-control" value="零食销售数据分析系统">
+                            </div>
+                        </div>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">SMTP 用户名</label>
+                                <input type="text" class="form-control" value="noreply@example.com">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">SMTP 密码</label>
+                                <input type="password" class="form-control" placeholder="请输入密码">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label">接收通知的管理员邮箱</label>
+                            <textarea class="form-control" rows="2" placeholder="多个邮箱用分号(;)分隔">admin@example.com</textarea>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="emailTaskComplete" checked>
+                                <label class="form-check-label" for="emailTaskComplete">
+                                    任务完成通知
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="emailTaskFailed" checked>
+                                <label class="form-check-label" for="emailTaskFailed">
+                                    任务失败告警
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="emailDailyReport">
+                                <label class="form-check-label" for="emailDailyReport">
+                                    每日数据报告
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-outline-primary" onclick="testEmailSettings()">
+                                <i class="bi bi-envelope-check"></i> 发送测试邮件
+                            </button>
+                            <button type="button" class="btn btn-primary" onclick="saveSettings()">
+                                <i class="bi bi-check-circle"></i> 保存设置
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div id="securitySection" class="setting-section" style="display: none;">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="bi bi-shield-lock"></i> 安全设置
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form>
+                        <h6 class="mb-3"><i class="bi bi-lock"></i> 密码策略</h6>
+                        <div class="row mb-4">
+                            <div class="col-md-3">
+                                <label class="form-label">最小长度</label>
+                                <input type="number" class="form-control" value="6">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">最大长度</label>
+                                <input type="number" class="form-control" value="32">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">密码有效期(天)</label>
+                                <input type="number" class="form-control" value="90">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">历史密码限制</label>
+                                <input type="number" class="form-control" value="5">
+                                <small class="text-muted">不能重复使用</small>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="requireUpper" checked>
+                                <label class="form-check-label" for="requireUpper">
+                                    需要大写字母
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="requireLower" checked>
+                                <label class="form-check-label" for="requireLower">
+                                    需要小写字母
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="requireNumber" checked>
+                                <label class="form-check-label" for="requireNumber">
+                                    需要数字
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="requireSpecial">
+                                <label class="form-check-label" for="requireSpecial">
+                                    需要特殊字符
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <hr>
+                        
+                        <h6 class="mb-3"><i class="bi bi-shield-exclamation"></i> 登录安全</h6>
+                        <div class="row mb-4">
+                            <div class="col-md-4">
+                                <label class="form-label">登录失败锁定次数</label>
+                                <input type="number" class="form-control" value="5">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">锁定时间(分钟)</label>
+                                <input type="number" class="form-control" value="30">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">会话超时(分钟)</label>
+                                <input type="number" class="form-control" value="1440">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="enableCaptcha" checked>
+                                <label class="form-check-label" for="enableCaptcha">
+                                    启用验证码
+                                </label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="enable2FA">
+                                <label class="form-check-label" for="enable2FA">
+                                    启用双因素认证
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="logAllLogins" checked>
+                                <label class="form-check-label" for="logAllLogins">
+                                    记录所有登录日志
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="form-label">允许的IP地址范围</label>
+                            <textarea class="form-control" rows="3" placeholder="留空则不限制IP访问">127.0.0.1
+192.168.0.0/16</textarea>
+                            <small class="text-muted">每行一个IP地址或CIDR网段</small>
+                        </div>
+                        
+                        <button type="button" class="btn btn-primary" onclick="saveSettings()">
+                            <i class="bi bi-check-circle"></i> 保存设置
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function showSettingSection(section) {
+        $('.setting-section').hide();
+        $('#' + section + 'Section').show();
+        
+        $('.list-group-item').removeClass('active');
+        $('.list-group-item').each(function() {
+            if ($(this).attr('onclick')?.includes(section)) {
+                $(this).addClass('active');
+            }
+        });
+    }
+    
+    function saveSettings() {
+        alert('设置已保存！');
+    }
+    
+    function testHadoopConnection() {
+        alert('正在测试Hadoop连接...');
+    }
+    
+    function testHiveConnection() {
+        alert('正在测试Hive连接...');
+    }
+    
+    function testEmailSettings() {
+        alert('测试邮件已发送！');
+    }
+</script>
+{% endblock %}

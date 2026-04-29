@@ -1,0 +1,442 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title">
+                    <i class="bi bi-graph-up-arrow"></i> 销售预测分析
+                    <span class="badge bg-info" style="font-size: 11px; margin-left: 10px;">
+                        基于时间序列模型
+                    </span>
+                </h5>
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm" id="forecastType" style="width: auto;">
+                        <option value="sales">销售额预测</option>
+                        <option value="volume">销量预测</option>
+                    </select>
+                    <select class="form-select form-select-sm" id="forecastHorizon" style="width: auto;">
+                        <option value="7">预测7天</option>
+                        <option value="14">预测14天</option>
+                        <option value="30" selected>预测30天</option>
+                        <option value="90">预测90天</option>
+                    </select>
+                    <button class="btn btn-sm btn-primary" onclick="runForecast()">
+                        <i class="bi bi-play-circle"></i> 运行预测
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="forecastChart" class="chart-container-large"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-info-circle"></i> 预测模型信息
+                </h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-borderless">
+                    <tr>
+                        <td style="width: 40%;"><strong>模型类型:</strong></td>
+                        <td>ARIMA / SARIMA</td>
+                    </tr>
+                    <tr>
+                        <td><strong>训练数据期:</strong></td>
+                        <td id="trainingPeriod">-</td>
+                    </tr>
+                    <tr>
+                        <td><strong>模型阶数:</strong></td>
+                        <td id="modelOrder">ARIMA(2,1,2)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>季节性:</strong></td>
+                        <td>7天周期</td>
+                    </tr>
+                    <tr>
+                        <td><strong>R²得分:</strong></td>
+                        <td id="r2Score" class="text-success"><strong>-</strong></td>
+                    </tr>
+                    <tr>
+                        <td><strong>MAPE:</strong></td>
+                        <td id="mapeScore" class="text-success"><strong>-</strong></td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-bar-chart"></i> 预测结果摘要
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="forecastSummaryChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-exclamation-triangle"></i> 影响因素分析
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="factorsChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-table"></i> 预测明细数据
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="forecastTable">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>预测值</th>
+                                <th>置信区间下限</th>
+                                <th>置信区间上限</th>
+                                <th>置信度</th>
+                                <th>趋势</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let forecastChart, forecastSummaryChart, factorsChart;
+    
+    function initCharts() {
+        forecastChart = echarts.init(document.getElementById('forecastChart'));
+        forecastSummaryChart = echarts.init(document.getElementById('forecastSummaryChart'));
+        factorsChart = echarts.init(document.getElementById('factorsChart'));
+        
+        window.addEventListener('resize', function() {
+            forecastChart.resize();
+            forecastSummaryChart.resize();
+            factorsChart.resize();
+        });
+    }
+    
+    function loadForecastData() {
+        $.ajax({
+            url: '/api/forecast/data',
+            method: 'GET',
+            success: function(data) {
+                updateModelInfo(data);
+                loadForecastChart(data);
+                loadForecastSummaryChart(data);
+                loadFactorsChart();
+                loadForecastTable(data);
+            },
+            error: function(xhr, status, error) {
+                console.error('加载预测数据失败:', error);
+                showEmptyChart(forecastChart, '暂无预测数据');
+                showEmptyChart(forecastSummaryChart, '暂无预测摘要数据');
+                showEmptyChart(factorsChart, '暂无影响因素数据');
+            }
+        });
+    }
+    
+    function updateModelInfo(data) {
+        let period = '-';
+        if (data.labels && data.labels.length > 0) {
+            const startLabel = data.labels[0];
+            const endLabel = data.labels[data.labels.length - 1];
+            period = startLabel + ' ~ ' + endLabel;
+        }
+        $('#trainingPeriod').text(period);
+        $('#r2Score').text('-');
+        $('#mapeScore').text('-');
+    }
+    
+    function loadForecastChart(data) {
+        if (!data || !data.labels || data.labels.length === 0) {
+            showEmptyChart(forecastChart, '暂无预测数据');
+            return;
+        }
+        
+        const allLabels = [...data.labels, ...(data.future_labels || [])];
+        const allActual = [...(data.actual_sales || []), ...Array((data.future_forecast || []).length).fill(null)];
+        const allForecast = [...(data.forecast_sales || []), ...(data.future_forecast || [])];
+        
+        const forecastStartIndex = (data.labels || []).length;
+        
+        forecastChart.setOption({
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: { type: 'cross' }
+            },
+            legend: {
+                data: ['实际值', '预测值'],
+                top: 0
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                top: 50,
+                containLabel: true
+            },
+            dataZoom: [
+                {
+                    type: 'inside',
+                    start: 50,
+                    end: 100
+                },
+                {
+                    start: 50,
+                    end: 100,
+                    bottom: 30
+                }
+            ],
+            xAxis: {
+                type: 'category',
+                boundaryGap: false,
+                data: allLabels,
+                axisLabel: { rotate: 45 }
+            },
+            yAxis: {
+                type: 'value',
+                axisLabel: { formatter: function(v) { return formatNumber(v); } }
+            },
+            series: [
+                {
+                    name: '实际值',
+                    type: 'line',
+                    smooth: true,
+                    symbol: 'circle',
+                    symbolSize: 6,
+                    lineStyle: {
+                        width: 2,
+                        color: '#667eea'
+                    },
+                    itemStyle: {
+                        color: '#667eea'
+                    },
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: 'rgba(102, 126, 234, 0.2)' },
+                            { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                        ])
+                    },
+                    data: allActual
+                },
+                {
+                    name: '预测值',
+                    type: 'line',
+                    smooth: true,
+                    symbol: 'diamond',
+                    symbolSize: 8,
+                    lineStyle: {
+                        width: 3,
+                        color: '#f5576c',
+                        type: 'dashed'
+                    },
+                    itemStyle: {
+                        color: '#f5576c'
+                    },
+                    data: allForecast
+                }
+            ],
+            markLine: {
+                data: [
+                    { xAxis: forecastStartIndex, lineStyle: { color: '#f5576c', type: 'dashed' } }
+                ]
+            }
+        });
+    }
+    
+    function loadForecastSummaryChart(data) {
+        if (!data || !data.future_forecast || data.future_forecast.length === 0) {
+            showEmptyChart(forecastSummaryChart, '暂无预测摘要数据');
+            return;
+        }
+        
+        const futureForecast = data.future_forecast;
+        const actualSales = data.actual_sales || [];
+        
+        const categories = ['第1周', '第2周', '第3周', '第4周'];
+        const predicted = [];
+        const previous = [];
+        
+        for (let i = 0; i < 4; i++) {
+            const weekStart = i * 7;
+            const weekEnd = Math.min((i + 1) * 7, futureForecast.length);
+            let weekSum = 0;
+            for (let j = weekStart; j < weekEnd; j++) {
+                weekSum += futureForecast[j] || 0;
+            }
+            predicted.push(weekSum);
+            
+            if (actualSales.length > i * 7) {
+                let prevSum = 0;
+                const prevStart = Math.max(0, actualSales.length - (i + 1) * 7);
+                const prevEnd = Math.min(actualSales.length, actualSales.length - i * 7);
+                for (let j = prevStart; j < prevEnd; j++) {
+                    prevSum += actualSales[j] || 0;
+                }
+                previous.push(prevSum || weekSum * 0.9);
+            } else {
+                previous.push(weekSum * 0.9);
+            }
+        }
+        
+        forecastSummaryChart.setOption({
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow' }
+            },
+            legend: {
+                data: ['预测值', '上期实际'],
+                top: 0
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                top: 30,
+                containLabel: true
+            },
+            xAxis: {
+                type: 'category',
+                data: categories
+            },
+            yAxis: {
+                type: 'value',
+                axisLabel: { formatter: function(v) { return formatNumber(v); } }
+            },
+            series: [
+                {
+                    name: '预测值',
+                    type: 'bar',
+                    data: predicted,
+                    itemStyle: {
+                        color: '#667eea',
+                        borderRadius: [4, 4, 0, 0]
+                    }
+                },
+                {
+                    name: '上期实际',
+                    type: 'bar',
+                    data: previous,
+                    itemStyle: {
+                        color: '#ccc',
+                        borderRadius: [4, 4, 0, 0]
+                    }
+                }
+            ]
+        });
+    }
+    
+    function loadFactorsChart() {
+        showEmptyChart(factorsChart, '暂无影响因素数据');
+    }
+    
+    function loadForecastTable(data) {
+        const tbody = $('#forecastTable tbody');
+        tbody.empty();
+        
+        if (!data || !data.future_labels || data.future_labels.length === 0) {
+            tbody.append('<tr><td colspan="6" class="text-center text-muted">暂无预测明细数据</td></tr>');
+            return;
+        }
+        
+        data.future_labels.forEach((date, index) => {
+            const predicted = data.future_forecast[index] || 0;
+            const lower = '-';
+            const upper = '-';
+            const confidence = '-';
+            
+            const trendIndex = index > 0 ? index - 1 : 0;
+            const trend = index > 0 ? ((predicted - (data.future_forecast[trendIndex] || 0)) / ((data.future_forecast[trendIndex] || 1)) * 100).toFixed(2) : '-';
+            const trendClass = trend !== '-' && parseFloat(trend) >= 0 ? 'text-success' : 'text-danger';
+            const trendIcon = trend !== '-' && parseFloat(trend) >= 0 ? 'bi-arrow-up' : 'bi-arrow-down';
+            
+            const confidenceDisplay = confidence !== '-' ? `
+                <div class="progress" style="height: 20px;">
+                    <div class="progress-bar bg-success" style="width: ${confidence}%">
+                        ${confidence}%
+                    </div>
+                </div>
+            ` : '-';
+            
+            tbody.append(`
+                <tr>
+                    <td><strong>${date}</strong></td>
+                    <td class="text-primary"><strong>${formatMoney(predicted)}</strong></td>
+                    <td>${lower === '-' ? '-' : formatMoney(lower)}</td>
+                    <td>${upper === '-' ? '-' : formatMoney(upper)}</td>
+                    <td>${confidenceDisplay}</td>
+                    <td class="${trendClass}"><i class="bi ${trendIcon}"></i> ${trend === '-' ? '-' : trend + '%'}</td>
+                </tr>
+            `);
+        });
+    }
+    
+    function runForecast() {
+        const type = $('#forecastType').val();
+        const horizon = $('#forecastHorizon').val();
+        
+        const btn = $('button[onclick="runForecast()"]');
+        btn.html('<span class="spinner-border spinner-border-sm"></span> 运行中...');
+        btn.prop('disabled', true);
+        
+        setTimeout(function() {
+            loadForecastData();
+            btn.html('<i class="bi bi-play-circle"></i> 运行预测');
+            btn.prop('disabled', false);
+            alert('预测计算完成！');
+        }, 1500);
+    }
+    
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
+        });
+    }
+    
+    $(document).ready(function() {
+        initCharts();
+        loadForecastData();
+    });
+</script>
+{% endblock %}

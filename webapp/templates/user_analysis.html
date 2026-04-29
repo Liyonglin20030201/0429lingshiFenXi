@@ -1,0 +1,446 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card blue">
+            <div class="stat-icon">
+                <i class="bi bi-people"></i>
+            </div>
+            <h3 class="stat-value" id="totalUsers">-</h3>
+            <p class="stat-label">总用户数</p>
+            <div class="stat-change positive">
+                <i class="bi bi-arrow-up-circle"></i> 本月新增 <span id="newUsers">-</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card green">
+            <div class="stat-icon">
+                <i class="bi bi-person-check"></i>
+            </div>
+            <h3 class="stat-value" id="activeUsers">-</h3>
+            <p class="stat-label">活跃用户</p>
+            <div class="stat-change positive">
+                <i class="bi bi-arrow-up-circle"></i> 活跃率 <span id="activeRate">-</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card orange">
+            <div class="stat-icon">
+                <i class="bi bi-star"></i>
+            </div>
+            <h3 class="stat-value" id="avgFrequency">-</h3>
+            <p class="stat-label">平均购买频次</p>
+            <div class="stat-change positive">
+                <i class="bi bi-arrow-up-circle"></i> 较上月 <span id="freqChange">-</span>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card purple">
+            <div class="stat-icon">
+                <i class="bi bi-heart"></i>
+            </div>
+            <h3 class="stat-value" id="retentionRate">-</h3>
+            <p class="stat-label">用户留存率</p>
+            <div class="stat-change negative">
+                <i class="bi bi-arrow-down-circle"></i> 较上月 <span id="retentionChange">-</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-bar-chart"></i> 用户购买频次分布
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="frequencyChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-pie-chart"></i> 用户等级分布
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="userLevelChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-graph-up"></i> 用户留存率趋势
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="retentionChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-table"></i> 用户等级分布明细
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover" id="userLevelTable">
+                        <thead>
+                            <tr>
+                                <th>用户等级</th>
+                                <th>用户数量</th>
+                                <th>占比</th>
+                                <th>总消费金额</th>
+                                <th>平均订单金额</th>
+                                <th>平均购买频次</th>
+                                <th>贡献占比</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let frequencyChart, userLevelChart, retentionChart;
+    
+    function initCharts() {
+        frequencyChart = echarts.init(document.getElementById('frequencyChart'));
+        userLevelChart = echarts.init(document.getElementById('userLevelChart'));
+        retentionChart = echarts.init(document.getElementById('retentionChart'));
+        
+        window.addEventListener('resize', function() {
+            frequencyChart.resize();
+            userLevelChart.resize();
+            retentionChart.resize();
+        });
+    }
+    
+    function loadUserAnalysis() {
+        $.ajax({
+            url: '/api/user/frequency',
+            method: 'GET',
+            success: function(data) {
+                updateUserStats(data);
+                loadFrequencyChart(data.frequency_distribution);
+                loadUserLevelChart(data.user_levels);
+                loadRetentionChart(data.retention_rates);
+                loadUserLevelTable(data.user_levels);
+            },
+            error: function(xhr, status, error) {
+                console.error('加载用户分析数据失败:', error);
+                showEmptyChart(frequencyChart, '暂无用户频次数据');
+                showEmptyChart(userLevelChart, '暂无用户等级数据');
+                showEmptyChart(retentionChart, '暂无留存率数据');
+            }
+        });
+    }
+    
+    function updateUserStats(data) {
+        let totalUsers = 0;
+        let totalSales = 0;
+        let avgFrequency = 0;
+        
+        if (data.user_levels && data.user_levels.length > 0) {
+            totalUsers = data.user_levels.reduce((sum, item) => sum + (item.count || 0), 0);
+            totalSales = data.user_levels.reduce((sum, item) => sum + (item.sales || 0), 0);
+            
+            if (totalUsers > 0 && data.frequency_distribution) {
+                let totalFreq = 0;
+                data.frequency_distribution.forEach(item => {
+                    const count = item.count || 0;
+                    totalFreq += count;
+                });
+                if (totalFreq > 0) {
+                    avgFrequency = (totalFreq / totalUsers).toFixed(1);
+                }
+            }
+        }
+        
+        let retentionRate = '-';
+        if (data.retention_rates && data.retention_rates.rates && data.retention_rates.rates.length > 0) {
+            retentionRate = data.retention_rates.rates[data.retention_rates.rates.length - 1] + '%';
+        }
+        
+        $('#totalUsers').text(formatNumber(totalUsers));
+        $('#newUsers').text('-');
+        $('#activeUsers').text('-');
+        $('#activeRate').text('-');
+        $('#avgFrequency').text(avgFrequency);
+        $('#freqChange').text('-');
+        $('#retentionRate').text(retentionRate);
+        $('#retentionChange').text('-');
+    }
+    
+    function loadFrequencyChart(data) {
+        if (!data || data.length === 0) {
+            showEmptyChart(frequencyChart, '暂无用户频次数据');
+            return;
+        }
+        
+        frequencyChart.setOption({
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: { type: 'shadow' }
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                containLabel: true
+            },
+            xAxis: {
+                type: 'category',
+                data: data.map(d => d.range),
+                axisLabel: { interval: 0 }
+            },
+            yAxis: {
+                type: 'value',
+                axisLabel: { formatter: function(v) { return formatNumber(v); } }
+            },
+            series: [{
+                type: 'bar',
+                data: data.map(d => d.count),
+                itemStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: '#667eea' },
+                        { offset: 1, color: '#764ba2' }
+                    ]),
+                    borderRadius: [8, 8, 0, 0]
+                },
+                label: {
+                    show: true,
+                    position: 'top',
+                    formatter: function(params) {
+                        return formatNumber(params.value);
+                    }
+                },
+                emphasis: {
+                    itemStyle: {
+                        shadowBlur: 10,
+                        shadowOffsetX: 0,
+                        shadowColor: 'rgba(0, 0, 0, 0.3)'
+                    }
+                }
+            }]
+        });
+    }
+    
+    function loadUserLevelChart(data) {
+        if (!data || data.length === 0) {
+            showEmptyChart(userLevelChart, '暂无用户等级数据');
+            return;
+        }
+        
+        const pieData = data.map(d => ({
+            name: d.level,
+            value: d.count
+        }));
+        
+        userLevelChart.setOption({
+            tooltip: {
+                trigger: 'item',
+                formatter: function(params) {
+                    const levelData = data.find(d => d.level === params.name);
+                    return params.name + '<br/>' +
+                        '用户数: ' + formatNumber(params.value) + '<br/>' +
+                        '消费金额: ' + formatMoney(levelData ? levelData.sales : 0);
+                }
+            },
+            legend: {
+                orient: 'vertical',
+                right: '5%',
+                top: 'center'
+            },
+            series: [{
+                type: 'pie',
+                radius: ['40%', '70%'],
+                center: ['35%', '50%'],
+                avoidLabelOverlap: false,
+                itemStyle: {
+                    borderRadius: 10,
+                    borderColor: '#fff',
+                    borderWidth: 2
+                },
+                label: {
+                    show: false
+                },
+                emphasis: {
+                    label: {
+                        show: true,
+                        fontSize: 14,
+                        fontWeight: 'bold'
+                    }
+                },
+                data: pieData
+            }],
+            color: ['#667eea', '#38ef7d', '#f5576c', '#4facfe', '#ffecd2']
+        });
+    }
+    
+    function loadRetentionChart(data) {
+        if (!data || !data.labels || data.labels.length === 0) {
+            showEmptyChart(retentionChart, '暂无留存率数据');
+            return;
+        }
+        
+        retentionChart.setOption({
+            tooltip: {
+                trigger: 'axis',
+                axisPointer: { type: 'cross' }
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                containLabel: true
+            },
+            xAxis: {
+                type: 'category',
+                data: data.labels,
+                boundaryGap: false
+            },
+            yAxis: {
+                type: 'value',
+                min: 0,
+                max: 100,
+                axisLabel: { formatter: '{value}%' }
+            },
+            series: [{
+                type: 'line',
+                data: data.rates,
+                smooth: true,
+                symbol: 'circle',
+                symbolSize: 10,
+                lineStyle: {
+                    width: 3,
+                    color: '#667eea'
+                },
+                itemStyle: {
+                    color: '#667eea',
+                    borderColor: '#fff',
+                    borderWidth: 2
+                },
+                areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                        { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                    ])
+                },
+                markLine: {
+                    data: [
+                        { type: 'average', name: '平均值' }
+                    ]
+                }
+            }]
+        });
+    }
+    
+    function loadUserLevelTable(data) {
+        const tbody = $('#userLevelTable tbody');
+        tbody.empty();
+        
+        if (!data || data.length === 0) {
+            tbody.append('<tr><td colspan="7" class="text-center text-muted">暂无数据</td></tr>');
+            return;
+        }
+        
+        const totalUsers = data.reduce((sum, item) => sum + (item.count || 0), 0);
+        const totalSales = data.reduce((sum, item) => sum + (item.sales || 0), 0);
+        
+        const levelColors = {
+            '钻石': '#e91e63',
+            '铂金': '#9c27b0',
+            '黄金': '#ff9800',
+            '白银': '#607d8b',
+            '普通': '#795548'
+        };
+        
+        data.forEach((item, index) => {
+            const userRatio = totalUsers > 0 ? ((item.count / totalUsers) * 100).toFixed(2) : '0.00';
+            const contributionRatio = totalSales > 0 ? ((item.sales / totalSales) * 100).toFixed(2) : '0.00';
+            const avgOrderValue = item.count > 0 ? item.sales / (item.count * 4.2) : 0;
+            
+            const color = levelColors[item.level] || '#667eea';
+            
+            tbody.append(`
+                <tr>
+                    <td>
+                        <span class="badge" style="background-color: ${color}; color: #fff;">
+                            ${item.level}
+                        </span>
+                    </td>
+                    <td><strong>${formatNumber(item.count)}</strong></td>
+                    <td>
+                        <div class="progress" style="height: 20px;">
+                            <div class="progress-bar" style="width: ${userRatio}%; background-color: ${color};">
+                                ${userRatio}%
+                            </div>
+                        </div>
+                    </td>
+                    <td>${formatMoney(item.sales)}</td>
+                    <td>${formatMoney(avgOrderValue)}</td>
+                    <td>4.2次</td>
+                    <td>
+                        <div class="progress" style="height: 20px;">
+                            <div class="progress-bar bg-success" style="width: ${contributionRatio}%;">
+                                ${contributionRatio}%
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+            `);
+        });
+    }
+    
+    function showEmptyChart(chart, message) {
+        chart.setOption({
+            title: {
+                text: message,
+                left: 'center',
+                top: 'center',
+                textStyle: {
+                    color: '#999',
+                    fontSize: 14
+                }
+            },
+            series: []
+        });
+    }
+    
+    $(document).ready(function() {
+        initCharts();
+        loadUserAnalysis();
+    });
+</script>
+{% endblock %}

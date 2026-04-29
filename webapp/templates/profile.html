@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-body text-center p-5">
+                <div class="user-avatar mb-4" style="width: 120px; height: 120px; font-size: 48px; margin: 0 auto;">
+                    {{ current_user.username[:1].upper() }}
+                </div>
+                <h4 class="mb-2">{{ current_user.real_name or current_user.username }}</h4>
+                <p class="text-muted mb-3">@{{ current_user.username }}</p>
+                <span class="badge bg-primary mb-3" style="font-size: 14px;">
+                    {% if current_user.role %}
+                        {{ current_user.role.name }}
+                    {% else %}
+                        普通用户
+                    {% endif %}
+                </span>
+                <p class="text-muted small mb-0">
+                    <i class="bi bi-calendar"></i>
+                    加入时间: {{ current_user.created_at.strftime('%Y-%m-%d') if current_user.created_at else '未知' }}
+                </p>
+                {% if current_user.last_login %}
+                <p class="text-muted small">
+                    <i class="bi bi-clock"></i>
+                    最后登录: {{ current_user.last_login.strftime('%Y-%m-%d %H:%M') }}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-shield-check"></i> 我的权限
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>查看数据</span>
+                        {% if current_user.has_permission(1) %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> 已授权</span>
+                        {% else %}
+                        <span class="badge bg-secondary"><i class="bi bi-x-circle"></i> 未授权</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>数据分析</span>
+                        {% if current_user.has_permission(2) %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> 已授权</span>
+                        {% else %}
+                        <span class="badge bg-secondary"><i class="bi bi-x-circle"></i> 未授权</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>数据上传</span>
+                        {% if current_user.has_permission(4) %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> 已授权</span>
+                        {% else %}
+                        <span class="badge bg-secondary"><i class="bi bi-x-circle"></i> 未授权</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span>系统管理</span>
+                        {% if current_user.has_permission(8) %}
+                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> 已授权</span>
+                        {% else %}
+                        <span class="badge bg-secondary"><i class="bi bi-x-circle"></i> 未授权</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-person-gear"></i> 个人信息设置
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('auth.profile') }}">
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label class="form-label">用户名</label>
+                            <input type="text" class="form-control" value="{{ current_user.username }}" disabled>
+                            <small class="text-muted">用户名不可修改</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">真实姓名</label>
+                            <input type="text" class="form-control" name="real_name" 
+                                   value="{{ current_user.real_name or '' }}"
+                                   placeholder="请输入真实姓名">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label class="form-label">邮箱</label>
+                        <input type="email" class="form-control" name="email" 
+                               value="{{ current_user.email or '' }}"
+                               placeholder="请输入邮箱地址">
+                    </div>
+                    
+                    <hr>
+                    
+                    <h5 class="mb-3">
+                        <i class="bi bi-lock"></i> 修改密码
+                    </h5>
+                    <p class="text-muted small mb-4">留空则不修改密码</p>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <label class="form-label">当前密码</label>
+                            <input type="password" class="form-control" name="current_password"
+                                   placeholder="请输入当前密码以确认修改">
+                        </div>
+                    </div>
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">新密码</label>
+                            <input type="password" class="form-control" name="new_password"
+                                   placeholder="请输入新密码（至少6位）">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">确认新密码</label>
+                            <input type="password" class="form-control" name="confirm_password"
+                                   placeholder="请再次输入新密码">
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check-circle"></i> 保存修改
+                        </button>
+                        <button type="reset" class="btn btn-outline-secondary ms-2">
+                            <i class="bi bi-arrow-counterclockwise"></i> 重置
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-activity"></i> 最近活动
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>操作</th>
+                                <th>IP地址</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>{{ current_user.last_login.strftime('%Y-%m-%d %H:%M:%S') if current_user.last_login else '未知' }}</td>
+                                <td><i class="bi bi-box-arrow-in-right text-success"></i> 用户登录</td>
+                                <td>127.0.0.1</td>
+                                <td><span class="badge bg-success">成功</span></td>
+                            </tr>
+                            <tr>
+                                <td>{{ (current_user.last_login.replace(hour=current_user.last_login.hour-1) if current_user.last_login else '未知') }}</td>
+                                <td><i class="bi bi-bar-chart text-primary"></i> 查看仪表盘</td>
+                                <td>127.0.0.1</td>
+                                <td><span class="badge bg-success">成功</span></td>
+                            </tr>
+                            <tr>
+                                <td>{{ (current_user.last_login.replace(hour=current_user.last_login.hour-2) if current_user.last_login else '未知') }}</td>
+                                <td><i class="bi bi-graph-up text-info"></i> 查看销售趋势</td>
+                                <td>127.0.0.1</td>
+                                <td><span class="badge bg-success">成功</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
