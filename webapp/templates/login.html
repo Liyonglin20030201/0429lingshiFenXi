@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block login_content %}
+<style>
+    .login-wrapper {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 20px;
+    }
+    
+    .login-card {
+        background: #fff;
+        border-radius: 20px;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        padding: 40px;
+        width: 100%;
+        max-width: 420px;
+    }
+    
+    .login-header {
+        text-align: center;
+        margin-bottom: 40px;
+    }
+    
+    .login-header h2 {
+        color: #2c3e50;
+        font-size: 28px;
+        font-weight: 700;
+        margin: 0;
+    }
+    
+    .login-header p {
+        color: #666;
+        margin-top: 10px;
+        font-size: 14px;
+    }
+    
+    .login-header .logo {
+        font-size: 50px;
+        margin-bottom: 20px;
+    }
+    
+    .form-group {
+        margin-bottom: 25px;
+    }
+    
+    .form-group label {
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 10px;
+        display: block;
+    }
+    
+    .form-group .input-group {
+        position: relative;
+    }
+    
+    .form-group .input-group i {
+        position: absolute;
+        left: 15px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #aaa;
+        font-size: 18px;
+    }
+    
+    .form-group .input-group input {
+        padding-left: 45px;
+        height: 50px;
+        border-radius: 10px;
+        border: 2px solid #e0e0e0;
+        font-size: 15px;
+        transition: all 0.3s ease;
+    }
+    
+    .form-group .input-group input:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+    }
+    
+    .btn-login {
+        width: 100%;
+        height: 50px;
+        border-radius: 10px;
+        font-size: 16px;
+        font-weight: 600;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border: none;
+        color: #fff;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-login:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        color: #fff;
+    }
+    
+    .remember-me {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .remember-me input {
+        width: 18px;
+        height: 18px;
+        accent-color: #667eea;
+    }
+    
+    .remember-me label {
+        margin: 0;
+        font-weight: 400;
+        color: #666;
+        font-size: 14px;
+    }
+    
+    .demo-info {
+        margin-top: 30px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 10px;
+        border-left: 4px solid #667eea;
+    }
+    
+    .demo-info h6 {
+        color: #2c3e50;
+        font-weight: 600;
+        margin-bottom: 10px;
+    }
+    
+    .demo-info p {
+        margin: 5px 0;
+        font-size: 13px;
+        color: #666;
+    }
+    
+    .demo-info code {
+        background: #e9ecef;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 13px;
+        color: #2c3e50;
+    }
+</style>
+
+<div class="login-wrapper">
+    <div class="login-card">
+        <div class="login-header">
+            <div class="logo">
+                <i class="bi bi-bar-chart-fill" style="color: #667eea;"></i>
+            </div>
+            <h2>零食销售大数据分析系统</h2>
+            <p>Snack Sales Big Data Analytics Platform</p>
+        </div>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        <form method="POST" action="{{ url_for('auth.login') }}">
+            <div class="form-group">
+                <label for="username">用户名</label>
+                <div class="input-group">
+                    <i class="bi bi-person"></i>
+                    <input type="text" class="form-control" id="username" name="username" 
+                           placeholder="请输入用户名" required autofocus>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">密码</label>
+                <div class="input-group">
+                    <i class="bi bi-lock"></i>
+                    <input type="password" class="form-control" id="password" name="password" 
+                           placeholder="请输入密码" required>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <div class="remember-me">
+                    <input type="checkbox" id="remember" name="remember">
+                    <label for="remember">记住我</label>
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-login">
+                <i class="bi bi-box-arrow-in-right"></i> 登录系统
+            </button>
+        </form>
+        
+        <div class="demo-info">
+            <h6><i class="bi bi-info-circle"></i> 演示账号</h6>
+            <p>管理员账号：<code>admin</code> / <code>admin123</code></p>
+            <p>拥有系统所有权限，可管理用户和任务</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

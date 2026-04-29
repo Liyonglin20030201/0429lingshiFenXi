@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card blue">
+            <div class="stat-icon">
+                <i class="bi bi-people"></i>
+            </div>
+            <h3 class="stat-value">12</h3>
+            <p class="stat-label">系统用户</p>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card green">
+            <div class="stat-icon">
+                <i class="bi bi-check-circle"></i>
+            </div>
+            <h3 class="stat-value">8</h3>
+            <p class="stat-label">活跃任务</p>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card orange">
+            <div class="stat-icon">
+                <i class="bi bi-hdd-network"></i>
+            </div>
+            <h3 class="stat-value">95%</h3>
+            <p class="stat-label">HDFS使用率</p>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card purple">
+            <div class="stat-icon">
+                <i class="bi bi-clock"></i>
+            </div>
+            <h3 class="stat-value">24h</h3>
+            <p class="stat-label">系统运行时间</p>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-activity"></i> 系统健康状态
+                </h5>
+                <button class="btn btn-sm btn-outline-primary" onclick="refreshSystemStatus()">
+                    <i class="bi bi-arrow-clockwise"></i> 刷新
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-4">
+                        <div class="text-center">
+                            <h6 class="text-muted mb-2">Hadoop集群</h6>
+                            <div class="mb-2">
+                                <i class="bi bi-check-circle-fill text-success" style="font-size: 48px;"></i>
+                            </div>
+                            <span class="badge bg-success">运行正常</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-4">
+                        <div class="text-center">
+                            <h6 class="text-muted mb-2">Hive服务</h6>
+                            <div class="mb-2">
+                                <i class="bi bi-check-circle-fill text-success" style="font-size: 48px;"></i>
+                            </div>
+                            <span class="badge bg-success">运行正常</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-4">
+                        <div class="text-center">
+                            <h6 class="text-muted mb-2">任务调度器</h6>
+                            <div class="mb-2">
+                                <i class="bi bi-check-circle-fill text-success" style="font-size: 48px;"></i>
+                            </div>
+                            <span class="badge bg-success">运行正常</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <hr>
+                
+                <h6 class="mb-3"><i class="bi bi-bar-chart"></i> 资源使用情况</h6>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>HDFS 存储</span>
+                        <span>75.2 GB / 100 GB</span>
+                    </div>
+                    <div class="progress" style="height: 20px;">
+                        <div class="progress-bar bg-primary" style="width: 75%">75.2%</div>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>MapReduce 任务队列</span>
+                        <span>2 个待执行</span>
+                    </div>
+                    <div class="progress" style="height: 20px;">
+                        <div class="progress-bar bg-success" style="width: 20%">20%</div>
+                    </div>
+                </div>
+                <div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>数据库连接</span>
+                        <span>8 个活跃连接</span>
+                    </div>
+                    <div class="progress" style="height: 20px;">
+                        <div class="progress-bar bg-warning" style="width: 40%">40%</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-list-task"></i> 最近任务
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">数据采集任务</h6>
+                                <small class="text-muted">今天 00:00 执行</small>
+                            </div>
+                            <span class="badge bg-success">成功</span>
+                        </div>
+                    </div>
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">数据清洗任务</h6>
+                                <small class="text-muted">今天 01:00 执行</small>
+                            </div>
+                            <span class="badge bg-success">成功</span>
+                        </div>
+                    </div>
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">MapReduce分析</h6>
+                                <small class="text-muted">周一 02:00 执行</small>
+                            </div>
+                            <span class="badge bg-success">成功</span>
+                        </div>
+                    </div>
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">销售预测任务</h6>
+                                <small class="text-muted">周日 03:00 执行</small>
+                            </div>
+                            <span class="badge bg-secondary">待执行</span>
+                        </div>
+                    </div>
+                    <div class="list-group-item px-0 pb-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">报告生成任务</h6>
+                                <small class="text-muted">每周五 04:00</small>
+                            </div>
+                            <span class="badge bg-secondary">待执行</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-3 text-center">
+                    <a href="{{ url_for('admin.tasks') }}" class="btn btn-outline-primary btn-sm">
+                        查看全部任务 <i class="bi bi-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-bell"></i> 系统通知
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>时间</th>
+                                <th>类型</th>
+                                <th>消息</th>
+                                <th>状态</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>2024-04-29 10:30:00</td>
+                                <td><span class="badge bg-info">信息</span></td>
+                                <td>系统已成功启动，所有服务运行正常</td>
+                                <td><span class="badge bg-success">已读</span></td>
+                                <td>-</td>
+                            </tr>
+                            <tr>
+                                <td>2024-04-28 14:20:00</td>
+                                <td><span class="badge bg-warning">警告</span></td>
+                                <td>HDFS存储空间使用率超过70%</td>
+                                <td><span class="badge bg-success">已读</span></td>
+                                <td><button class="btn btn-sm btn-outline-primary">查看详情</button></td>
+                            </tr>
+                            <tr>
+                                <td>2024-04-27 09:15:00</td>
+                                <td><span class="badge bg-success">成功</span></td>
+                                <td>MapReduce任务 "区域销量分析" 执行完成</td>
+                                <td><span class="badge bg-success">已读</span></td>
+                                <td><button class="btn btn-sm btn-outline-primary">查看日志</button></td>
+                            </tr>
+                            <tr>
+                                <td>2024-04-26 16:45:00</td>
+                                <td><span class="badge bg-danger">错误</span></td>
+                                <td>数据导入任务失败: 文件格式错误</td>
+                                <td><span class="badge bg-warning">未读</span></td>
+                                <td><button class="btn btn-sm btn-outline-danger">查看错误</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function refreshSystemStatus() {
+        alert('系统状态已刷新');
+    }
+</script>
+{% endblock %}

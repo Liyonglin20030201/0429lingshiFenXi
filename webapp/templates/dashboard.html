@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card blue">
+            <div class="stat-icon">
+                <i class="bi bi-currency-yen"></i>
+            </div>
+            <h3 class="stat-value" id="totalSales">¥0</h3>
+            <p class="stat-label">总销售额</p>
+            <div class="stat-change positive">
+                <i class="bi bi-arrow-up-circle"></i> 较上月 +12.5%
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card green">
+            <div class="stat-icon">
+                <i class="bi bi-bag-check"></i>
+            </div>
+            <h3 class="stat-value" id="totalOrders">0</h3>
+            <p class="stat-label">总订单量</p>
+            <div class="stat-change positive">
+                <i class="bi bi-arrow-up-circle"></i> 较上月 +8.3%
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card orange">
+            <div class="stat-icon">
+                <i class="bi bi-receipt"></i>
+            </div>
+            <h3 class="stat-value" id="avgOrderValue">¥0</h3>
+            <p class="stat-label">平均客单价</p>
+            <div class="stat-change positive">
+                <i class="bi bi-arrow-up-circle"></i> 较上月 +5.2%
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="stat-card purple">
+            <div class="stat-icon">
+                <i class="bi bi-calendar-check"></i>
+            </div>
+            <h3 class="stat-value" id="monthSales">¥0</h3>
+            <p class="stat-label">本月销售额</p>
+            <div class="stat-change negative">
+                <i class="bi bi-arrow-down-circle"></i> 较上月 -2.1%
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title">
+                    <i class="bi bi-graph-up"></i> 销售趋势
+                </h5>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-outline-primary active" onclick="updateSalesTrend('month')">月</button>
+                    <button class="btn btn-sm btn-outline-primary" onclick="updateSalesTrend('week')">周</button>
+                    <button class="btn btn-sm btn-outline-primary" onclick="updateSalesTrend('day')">日</button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="salesTrendChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-pie-chart"></i> 区域销售占比
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="regionPieChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-xl-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-trophy"></i> 热销区域排行
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="regionBarChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-xl-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">
+                    <i class="bi bi-box"></i> 热销品类排行
+                </h5>
+            </div>
+            <div class="card-body">
+                <div id="categoryBarChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title">
+                    <i class="bi bi-clock-history"></i> 实时销售监控
+                    <span class="badge bg-success" style="font-size: 10px; margin-left: 10px;">
+                        <span class="spinner-grow spinner-grow-sm" style="width: 8px; height: 8px;"></span> 实时更新
+                    </span>
+                </h5>
+                <div id="currentTime" style="font-size: 13px; color: #666;"></div>
+            </div>
+            <div class="card-body">
+                <div id="realtimeChart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let salesTrendChart, regionPieChart, regionBarChart, categoryBarChart, realtimeChart;
+    
+    function initCharts() {
+        salesTrendChart = echarts.init(document.getElementById('salesTrendChart'));
+        regionPieChart = echarts.init(document.getElementById('regionPieChart'));
+        regionBarChart = echarts.init(document.getElementById('regionBarChart'));
+        categoryBarChart = echarts.init(document.getElementById('categoryBarChart'));
+        realtimeChart = echarts.init(document.getElementById('realtimeChart'));
+        
+        window.addEventListener('resize', function() {
+            salesTrendChart.resize();
+            regionPieChart.resize();
+            regionBarChart.resize();
+            categoryBarChart.resize();
+            realtimeChart.resize();
+        });
+    }
+    
+    function loadDashboardData() {
+        $.ajax({
+            url: '/api/dashboard/stats',
+            method: 'GET',
+            success: function(data) {
+                $('#totalSales').text(formatMoney(data.total_sales));
+                $('#totalOrders').text(formatNumber(data.total_orders));
+                $('#avgOrderValue').text(formatMoney(data.avg_order_value));
+                $('#monthSales').text(formatMoney(data.month_sales));
+                
+                const regionData = data.top_regions.map(r => ({
+                    name: r.name,
+                    value: r.value
+                }));
+                
+                regionPieChart.setOption({
+                    tooltip: {
+                        trigger: 'item',
+                        formatter: '{b}: {c} ({d}%)'
+                    },
+                    legend: {
+                        orient: 'vertical',
+                        right: '5%',
+                        top: 'center'
+                    },
+                    series: [{
+                        type: 'pie',
+                        radius: ['40%', '70%'],
+                        center: ['35%', '50%'],
+                        avoidLabelOverlap: false,
+                        itemStyle: {
+                            borderRadius: 10,
+                            borderColor: '#fff',
+                            borderWidth: 2
+                        },
+                        label: {
+                            show: false
+                        },
+                        emphasis: {
+                            label: {
+                                show: true,
+                                fontSize: 14,
+                                fontWeight: 'bold'
+                            }
+                        },
+                        data: regionData
+                    }],
+                    color: ['#667eea', '#38ef7d', '#f5576c', '#4facfe', '#ffecd2', '#7f53ac', '#43e97b']
+                });
+                
+                regionBarChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'value',
+                        axisLabel: { formatter: function(v) { return formatNumber(v); } }
+                    },
+                    yAxis: {
+                        type: 'category',
+                        data: data.top_regions.map(r => r.name),
+                        axisLabel: { interval: 0 }
+                    },
+                    series: [{
+                        type: 'bar',
+                        data: data.top_regions.map(r => r.value),
+                        itemStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                                { offset: 0, color: '#667eea' },
+                                { offset: 1, color: '#764ba2' }
+                            ]),
+                            borderRadius: [0, 8, 8, 0]
+                        },
+                        label: {
+                            show: true,
+                            position: 'right',
+                            formatter: function(params) {
+                                return formatMoney(params.value);
+                            }
+                        }
+                    }]
+                });
+                
+                categoryBarChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'shadow' }
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: data.top_categories.map(c => c.name),
+                        axisLabel: { rotate: 30, interval: 0 }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        axisLabel: { formatter: function(v) { return formatNumber(v); } }
+                    },
+                    series: [{
+                        type: 'bar',
+                        data: data.top_categories.map(c => c.value),
+                        itemStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: '#11998e' },
+                                { offset: 1, color: '#38ef7d' }
+                            ]),
+                            borderRadius: [8, 8, 0, 0]
+                        },
+                        label: {
+                            show: true,
+                            position: 'top',
+                            formatter: function(params) {
+                                return formatMoney(params.value);
+                            }
+                        }
+                    }]
+                });
+            },
+            error: handleAjaxError
+        });
+    }
+    
+    function updateSalesTrend(period) {
+        $('.btn-group .btn').removeClass('active');
+        event.target.classList.add('active');
+        
+        showLoading('#salesTrendChart');
+        
+        $.ajax({
+            url: '/api/sales/trend',
+            method: 'GET',
+            data: { period: period },
+            success: function(data) {
+                hideLoading('#salesTrendChart');
+                
+                const labels = data.labels || data.dates;
+                
+                salesTrendChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'cross' },
+                        formatter: function(params) {
+                            let result = params[0].axisValue + '<br/>';
+                            params.forEach(function(p) {
+                                result += p.marker + p.seriesName + ': ' + formatMoney(p.value) + '<br/>';
+                            });
+                            return result;
+                        }
+                    },
+                    legend: {
+                        data: ['销售额'],
+                        top: 0
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        top: 40,
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        boundaryGap: false,
+                        data: labels,
+                        axisLabel: { rotate: period === 'day' ? 45 : 0 }
+                    },
+                    yAxis: {
+                        type: 'value',
+                        axisLabel: {
+                            formatter: function(v) { return formatNumber(v); }
+                        }
+                    },
+                    series: [{
+                        name: '销售额',
+                        type: 'line',
+                        smooth: true,
+                        symbol: 'circle',
+                        symbolSize: 8,
+                        lineStyle: {
+                            width: 3,
+                            color: '#667eea'
+                        },
+                        areaStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                                { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                            ])
+                        },
+                        itemStyle: {
+                            color: '#667eea',
+                            borderColor: '#fff',
+                            borderWidth: 2
+                        },
+                        data: data.sales
+                    }]
+                });
+            },
+            error: function(xhr, status, error) {
+                hideLoading('#salesTrendChart');
+                handleAjaxError(xhr, status, error);
+            }
+        });
+    }
+    
+    function updateRealtimeChart() {
+        $.ajax({
+            url: '/api/realtime/sales',
+            method: 'GET',
+            success: function(data) {
+                $('#currentTime').text(data.current_time);
+                
+                const hours = data.hourly_data.map(d => d.hour);
+                const sales = data.hourly_data.map(d => d.sales);
+                const orders = data.hourly_data.map(d => d.orders);
+                
+                realtimeChart.setOption({
+                    tooltip: {
+                        trigger: 'axis',
+                        axisPointer: { type: 'cross' }
+                    },
+                    legend: {
+                        data: ['销售额', '订单数'],
+                        top: 0
+                    },
+                    grid: {
+                        left: '3%',
+                        right: '4%',
+                        bottom: '3%',
+                        top: 40,
+                        containLabel: true
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: hours
+                    },
+                    yAxis: [
+                        {
+                            type: 'value',
+                            name: '销售额',
+                            axisLabel: { formatter: function(v) { return formatNumber(v); } }
+                        },
+                        {
+                            type: 'value',
+                            name: '订单数',
+                            position: 'right',
+                            axisLabel: { formatter: function(v) { return formatNumber(v); } }
+                        }
+                    ],
+                    series: [
+                        {
+                            name: '销售额',
+                            type: 'line',
+                            smooth: true,
+                            yAxisIndex: 0,
+                            itemStyle: { color: '#667eea' },
+                            areaStyle: {
+                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: 'rgba(102, 126, 234, 0.3)' },
+                                    { offset: 1, color: 'rgba(102, 126, 234, 0.05)' }
+                                ])
+                            },
+                            data: sales
+                        },
+                        {
+                            name: '订单数',
+                            type: 'bar',
+                            yAxisIndex: 1,
+                            itemStyle: { color: '#38ef7d' },
+                            data: orders
+                        }
+                    ]
+                });
+            },
+            error: function(xhr, status, error) {
+                console.error('实时数据更新失败:', error);
+            }
+        });
+    }
+    
+    $(document).ready(function() {
+        initCharts();
+        loadDashboardData();
+        updateSalesTrend('month');
+        updateRealtimeChart();
+        
+        setInterval(updateRealtimeChart, 30000);
+    });
+</script>
+{% endblock %}
